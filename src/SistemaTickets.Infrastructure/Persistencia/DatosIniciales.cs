@@ -9,12 +9,6 @@ namespace SistemaTickets.Infrastructure.Persistencia;
 
 public static class DatosIniciales
 {
-    private static readonly string[] Localidades =
-    [
-        "Artigas", "Canelones", "Carmelo", "Durazno", "Florida", "Lagomar",
-        "Pando", "Paysandú", "Rosario", "Santa Lucía", "Trinidad",
-    ];
-
     private static readonly (string Codigo, string Nombre, (string Codigo, string Nombre)[] Subsistemas)[] Sistemas =
     [
         ("sis-liquidacion", "Liquidación", [("sub-liq-diaria", "Liquidación diaria"), ("sub-liq-premios", "Premios"), ("sub-liq-reportes", "Reportes"), ("sub-liq-otros", "Otros")]),
@@ -35,7 +29,7 @@ public static class DatosIniciales
         ("nacosta", "Nicolás Acosta", "nacosta@ormen.example", Rol.Operador, "Mesa de ayuda", null),
         ("scabrera", "Silvia Cabrera", "scabrera@ormen.example", Rol.Administrador, "Gerencia de operaciones", null),
         ("ralvarez", "Rodrigo Álvarez", "ralvarez@ormen.example", Rol.Administrador, "Responsable de sistemas", null),
-        ("mtechera", "Marcelo Techera", "mtechera@pando.example", Rol.Cliente, "Encargado", "Pando"),
+        ("mtechera", "Marcelo Techera", "mtechera@pando.example", Rol.Cliente, "Encargado", "Ciudad de Pando"),
         ("lgomez", "Laura Gómez", "lgomez@lagomar.example", Rol.Cliente, "Encargada", "Lagomar"),
     ];
 
@@ -47,11 +41,7 @@ public static class DatosIniciales
 
     public static async Task CargarAsync(ContextoTickets contexto, IHashContrasenas hash, string? contrasenaInicial, CancellationToken cancelacion = default)
     {
-        if (!await contexto.Localidades.AnyAsync(cancelacion))
-        {
-            contexto.Localidades.AddRange(Localidades.Select(nombre => new Localidad { Nombre = nombre }));
-            await contexto.SaveChangesAsync(cancelacion);
-        }
+        await LocalidadesIniciales.SincronizarAsync(contexto, cancelacion);
 
         if (!await contexto.Sistemas.AnyAsync(cancelacion))
         {
@@ -61,7 +51,7 @@ public static class DatosIniciales
         if (!string.IsNullOrEmpty(contrasenaInicial) && !await contexto.Usuarios.AnyAsync(cancelacion))
         {
             var hashInicial = hash.Generar(contrasenaInicial);
-            var localidades = await contexto.Localidades.ToDictionaryAsync(l => l.Nombre, l => l.Id, cancelacion);
+            var localidades = await LocalidadesPorNombreAsync(contexto, cancelacion);
             contexto.Usuarios.AddRange(Usuarios.Select(u => new Usuario
             {
                 NombreUsuario = u.Usuario,
@@ -86,7 +76,7 @@ public static class DatosIniciales
             await contexto.SaveChangesAsync(cancelacion);
         }
 
-        if (!await contexto.Tickets.AnyAsync(cancelacion))
+        if (await contexto.Usuarios.AnyAsync(cancelacion) && !await contexto.Tickets.AnyAsync(cancelacion))
         {
             await CargarTicketsAsync(contexto, cancelacion);
         }
@@ -141,10 +131,16 @@ public static class DatosIniciales
     }
 
 
+    /// Si un nombre se repite en dos departamentos, gana el primero.
+    private static async Task<Dictionary<string, int>> LocalidadesPorNombreAsync(ContextoTickets contexto, CancellationToken cancelacion) =>
+        (await contexto.Localidades.OrderBy(l => l.Id).ToListAsync(cancelacion))
+            .GroupBy(l => l.Nombre)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+
     private static async Task CargarTicketsAsync(ContextoTickets contexto, CancellationToken cancelacion)
     {
         var usuarios = await contexto.Usuarios.ToDictionaryAsync(u => u.NombreUsuario, u => u, cancelacion);
-        var localidades = await contexto.Localidades.ToDictionaryAsync(l => l.Nombre, l => l.Id, cancelacion);
+        var localidades = await LocalidadesPorNombreAsync(contexto, cancelacion);
         var sistemas = await contexto.Sistemas.ToDictionaryAsync(s => s.Codigo, s => s.Id, cancelacion);
         var subsistemas = await contexto.Subsistemas.ToDictionaryAsync(s => s.Codigo, s => s.Id, cancelacion);
         var criticidades = await contexto.Criticidades.ToDictionaryAsync(c => c.Codigo, c => c.Id, cancelacion);
@@ -190,7 +186,7 @@ public static class DatosIniciales
         tickets.Add(Registrar(Nuevo(
             "Liquidación diaria con diferencias",
             "Se detectan diferencias en los importes de la liquidación diaria.",
-            "mtechera", "Pando", "sis-liquidacion", "sub-liq-diaria",
+            "mtechera", "Ciudad de Pando", "sis-liquidacion", "sub-liq-diaria",
             "cri-alta", "tp-operacion", 1), 1));
 
         tickets.Add(Registrar(Nuevo(
@@ -202,7 +198,7 @@ public static class DatosIniciales
         tickets.Add(Registrar(Nuevo(
             "Terminal bloqueada",
             "Una terminal permanece bloqueada y no permite operar.",
-            "mtechera", "Pando", "sis-control-terminales", "sub-term-bloqueo",
+            "mtechera", "Ciudad de Pando", "sis-control-terminales", "sub-term-bloqueo",
             "cri-alta", "tp-equipamiento", 3), 3));
 
         tickets.Add(Registrar(Nuevo(
@@ -215,7 +211,7 @@ public static class DatosIniciales
         var t5 = Registrar(Nuevo(
             "Falla en envío de archivos",
             "Los archivos no están llegando al destino esperado.",
-            "mtechera", "Pando", "sis-envio-archivos", "sub-env-envio",
+            "mtechera", "Ciudad de Pando", "sis-envio-archivos", "sub-env-envio",
             "cri-media", "tp-operacion", 2), 2);
         t5.Asignar(usuarios["vpereira"].Id, usuarios["vpereira"].Id, ahora.AddDays(-2).AddHours(1));
         tickets.Add(t5);
@@ -231,7 +227,7 @@ public static class DatosIniciales
         var t7 = Registrar(Nuevo(
             "Error en permisos de usuarios",
             "Un usuario no puede acceder a las opciones que tiene habilitadas.",
-            "mtechera", "Pando", "sis-adm-usuarios", "sub-usu-permisos",
+            "mtechera", "Ciudad de Pando", "sis-adm-usuarios", "sub-usu-permisos",
             "cri-alta", "tp-configuracion", 1), 1);
         t7.Asignar(usuarios["vpereira"].Id, usuarios["vpereira"].Id, ahora.AddDays(-1).AddHours(1));
         tickets.Add(t7);
@@ -240,7 +236,7 @@ public static class DatosIniciales
         var t8 = Registrar(Nuevo(
             "Falla de sincronización de terminales",
             "Se requiere intervención externa para completar la sincronización.",
-            "mtechera", "Pando", "sis-control-terminales", "sub-term-sincro",
+            "mtechera", "Ciudad de Pando", "sis-control-terminales", "sub-term-sincro",
             "cri-alta", "tp-equipamiento", 5), 5);
         t8.Asignar(usuarios["nacosta"].Id, usuarios["nacosta"].Id, ahora.AddDays(-5).AddHours(1));
         t8.Bloquear("Pendiente de intervención del proveedor.", false,
@@ -271,7 +267,7 @@ public static class DatosIniciales
         var t11 = Registrar(Nuevo(
             "Instalación de equipo nuevo",
             "Se solicita configurar un equipo para un puesto de trabajo.",
-            "mtechera", "Pando", "sis-instalaciones", "sub-inst-equipo",
+            "mtechera", "Ciudad de Pando", "sis-instalaciones", "sub-inst-equipo",
             "cri-media", "tp-equipamiento", 8), 8);
         t11.Asignar(usuarios["vpereira"].Id, usuarios["vpereira"].Id, ahora.AddDays(-8).AddHours(1));
         t11.Cerrar("El equipo quedó instalado y operativo.", null,
