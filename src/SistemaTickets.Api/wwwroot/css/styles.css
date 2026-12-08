@@ -454,7 +454,19 @@ fieldset > legend { margin-bottom: 6px; padding: 0; }
 .modal-cabecera h2 { font-size: 21px; }
 .modal-cuerpo { padding: 4px 24px 20px; display: flex; flex-direction: column; gap: 16px; }
 .modal-pie { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding: 14px 24px 20px; border-top: 1px solid var(--borde-suave); }
-.lightbox .modal-cuerpo img { border-radius: var(--radio-sm); border: 1px solid var(--borde); margin: 0 auto; max-height: 72vh; width: auto; }
+.modal-fondo.lightbox { align-items: center; padding: 10px; }
+.lightbox .modal { max-width: 1440px; height: 94dvh; max-height: calc(100dvh - 20px); }
+.lightbox .modal-cabecera { padding-block: 10px; }
+.lightbox .modal-cuerpo { flex: 1; min-height: 0; gap: 8px; padding-bottom: 12px; }
+.lightbox-imagen {
+  flex: 1; min-height: 0; width: 100%; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--radio-sm); background: var(--superficie-2); cursor: zoom-in;
+}
+.lightbox-imagen img { width: 100%; height: 100%; object-fit: contain; }
+.lightbox-imagen.ampliada { cursor: grab; touch-action: none; user-select: none; }
+.lightbox-imagen.arrastrando { cursor: grabbing; }
+.lightbox-imagen.ampliada img { transform: translate(var(--imagen-x, 0px), var(--imagen-y, 0px)) scale(2); }
+.lightbox-controles { justify-content: center; }
 @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
 body.con-modal { overflow: hidden; }
 
@@ -1163,10 +1175,10 @@ a.mosaico:hover, button.mosaico:hover { text-decoration: none; background: var(-
 .editor-texto:empty::before { content: attr(data-placeholder); color: var(--texto-suave); pointer-events: none; }
 .editor-texto.arrastrando { border-color: var(--azul); background: var(--azul-muy-claro); }
 .img-en-texto {
-  display: inline-block; max-width: min(100%, 520px); max-height: 360px; height: auto; vertical-align: text-top;
+  display: inline-block; max-width: min(100%, 160px); max-height: 120px; height: auto; vertical-align: text-top;
   margin: 6px 4px 6px 0; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: #fff;
 }
-.editor-texto .img-en-texto { cursor: default; }
+.editor-texto .img-en-texto { cursor: zoom-in; }
 .editor-texto .img-en-texto:focus, .editor-texto img::selection { outline: 3px solid var(--foco); }
 .img-en-texto-boton { display: inline; padding: 0; border: 0; background: none; cursor: zoom-in; vertical-align: text-top; }
 .img-en-texto-boton:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: var(--radio-sm); }
