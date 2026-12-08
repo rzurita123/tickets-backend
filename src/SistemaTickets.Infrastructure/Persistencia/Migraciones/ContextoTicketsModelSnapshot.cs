@@ -594,6 +594,33 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                     b.ToTable("Tickets", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaTickets.Domain.Usuarios.Departamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
+                    b.ToTable("Departamentos", (string)null);
+                });
+
             modelBuilder.Entity("SistemaTickets.Domain.Usuarios.Favorito", b =>
                 {
                     b.Property<int>("Id")
@@ -645,15 +672,22 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("Activa")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("DepartamentoId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Nombre")
-                        .IsUnique();
+                    b.HasIndex("DepartamentoId", "Nombre")
+                        .IsUnique()
+                        .HasFilter("[DepartamentoId] IS NOT NULL");
 
                     b.ToTable("Localidades", (string)null);
                 });
@@ -897,6 +931,14 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SistemaTickets.Domain.Usuarios.Localidad", b =>
+                {
+                    b.HasOne("SistemaTickets.Domain.Usuarios.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SistemaTickets.Domain.Usuarios.Usuario", b =>

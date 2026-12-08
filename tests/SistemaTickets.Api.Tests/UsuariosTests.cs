@@ -19,9 +19,11 @@ public class UsuariosTests(FabricaApi factory) : IClassFixture<FabricaApi>
         var localidades = await cliente.GetFromJsonAsync<List<LocalidadDto>>("/api/localidades");
 
         Assert.Equal(6, usuarios?.Count);
-        Assert.Equal(11, localidades?.Count);
+        Assert.Equal(103, localidades?.Count);
         var localidadId = usuarios?.Single(u => u.Usuario == "mtechera").LocalidadId;
-        Assert.Equal("Pando", localidades?.Single(l => l.Id == localidadId).Nombre);
+        var localidad = localidades?.Single(l => l.Id == localidadId);
+        Assert.Equal("Ciudad de Pando", localidad?.Nombre);
+        Assert.Equal("Pando", localidad?.Departamento);
     }
 
     [Theory]

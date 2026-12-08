@@ -11,6 +11,7 @@ namespace SistemaTickets.Infrastructure.Persistencia;
 public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbContext(opciones)
 {
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Departamento> Departamentos => Set<Departamento>();
     public DbSet<Localidad> Localidades => Set<Localidad>();
     public DbSet<Sistema> Sistemas => Set<Sistema>();
     public DbSet<Subsistema> Subsistemas => Set<Subsistema>();
@@ -29,11 +30,19 @@ public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbCon
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
+        modelo.Entity<Departamento>(e =>
+        {
+            e.ToTable("Departamentos");
+            e.Property(x => x.Nombre).HasMaxLength(100);
+            e.HasIndex(x => x.Numero).IsUnique();
+        });
+
         modelo.Entity<Localidad>(e =>
         {
             e.ToTable("Localidades");
             e.Property(x => x.Nombre).HasMaxLength(100);
-            e.HasIndex(x => x.Nombre).IsUnique();
+            e.HasIndex(x => new { x.DepartamentoId, x.Nombre }).IsUnique();
+            e.HasOne<Departamento>().WithMany().HasForeignKey(x => x.DepartamentoId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelo.Entity<Usuario>(e =>

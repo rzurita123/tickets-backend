@@ -9,4 +9,7 @@ public class RepositorioLocalidades(ContextoTickets contexto) : IRepositorioLoca
 {
     public async Task<IReadOnlyList<Localidad>> ListarAsync(CancellationToken cancelacion = default) =>
         await contexto.Localidades.AsNoTracking().OrderBy(l => l.Nombre).ToListAsync(cancelacion);
+
+    public async Task<IReadOnlyList<Departamento>> ListarDepartamentosAsync(CancellationToken cancelacion = default) =>
+        await contexto.Departamentos.AsNoTracking().OrderBy(d => d.Numero).ToListAsync(cancelacion);
 }

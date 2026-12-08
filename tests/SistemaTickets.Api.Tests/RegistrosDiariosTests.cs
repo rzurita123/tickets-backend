@@ -53,6 +53,14 @@ public class RegistrosDiariosTests
             Assert.Equal("Otros", await contexto.Subsistemas
                 .Where(s => s.Id == ticket.SubsistemaId && s.SistemaId == ticket.SistemaId)
                 .Select(s => s.Nombre).SingleAsync());
+
+            var ids = primeraCarga.Select(r => r.Id).ToHashSet();
+            var sinDepartamento = await contexto.Tickets
+                .Where(t => ids.Contains(t.Id))
+                .Join(contexto.Localidades, t => t.LocalidadId, l => l.Id, (t, l) => l)
+                .CountAsync(l => l.DepartamentoId == null);
+            Assert.Equal(0, sinDepartamento);
+            Assert.Equal(103, await contexto.Localidades.CountAsync());
         }
 
         await servicios.PrepararBaseAsync("contrasena-de-pruebas", cargarRegistrosDiarios: true);
