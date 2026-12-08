@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SistemaTickets.Api.Controllers;
+using SistemaTickets.Application.Tickets;
 
 namespace SistemaTickets.Api.Tests;
 
@@ -185,6 +186,10 @@ public class TicketsTests(FabricaApi factory) : IClassFixture<FabricaApi>
         Assert.Equal("sis-online", reclasificado?.Sistema);
         Assert.Contains("On-Line", reclasificado!.Actividad.Last().Detalle);
 
+        using var solicitudEnCurso = factory.Services.CreateScope();
+        var repositorio = solicitudEnCurso.ServiceProvider.GetRequiredService<IRepositorioTickets>();
+        var antesDelCierre = (await repositorio.BuscarAsync(id))!;
+
         var cerrado = await Accion(operador, $"/api/tickets/{id}/cerrar", new SolicitudCierre("Se cambió el cabezal.", "Ya quedó resuelto.", null, null, null));
         Assert.Equal("CERRADO", cerrado.Estado);
         Assert.Equal("Se cambió el cabezal.", cerrado.Solucion?.Texto);
@@ -195,9 +200,22 @@ public class TicketsTests(FabricaApi factory) : IClassFixture<FabricaApi>
         Assert.Contains(paraCliente.Actividad, a => a.Texto == "Ya quedó resuelto.");
         Assert.DoesNotContain(paraCliente.Actividad, a => a.Texto == "Se cambió el cabezal." || a.Texto == "Falta repuesto");
 
+        antesDelCierre.Comentar(antesDelCierre.CreadoPorId, antesDelCierre.ActualizadoEn, "Comentario concurrente", false);
+        await Assert.ThrowsAsync<ErrorTicket>(() => repositorio.GuardarAsync());
+
+        var comentario = new SolicitudComentario("Sigue fallando.", false,
+            [new ImagenSolicitud("img-comentario", "captura.png", Imagen)]);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await pando.PostAsJsonAsync($"/api/tickets/{id}/comentarios", comentario)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await operador.PostAsJsonAsync($"/api/tickets/{id}/comentarios", comentario with { Privado = true })).StatusCode);
+
         var reabierto = await Accion(operador, $"/api/tickets/{id}/reabrir", new SolicitudTexto("Volvió a fallar"));
         Assert.Equal("EN_PROCESO", reabierto.Estado);
         Assert.Null(reabierto.CerradoEn);
+        Assert.DoesNotContain(reabierto.Actividad, a => a.Texto == comentario.Texto || a.Texto == "Comentario concurrente");
+        var actualizado = await Accion(pando, $"/api/tickets/{id}/comentarios", comentario);
+        Assert.Single(Assert.Single(actualizado.Actividad, a => a.Texto == comentario.Texto).Adjuntos);
     }
 
     [Fact]

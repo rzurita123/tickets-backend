@@ -219,6 +219,7 @@ public class ServicioTickets(
             return null;
         }
 
+        Exigir(ticket.Estado != EstadoTicket.Cerrado, "El ticket está cerrado. Reabrilo para agregar comentarios o adjuntos.");
         var limpio = Limpiar(texto);
         Exigir(limpio.Length > 0, "Escribí el comentario.", "texto");
         var ahora = Ahora;
