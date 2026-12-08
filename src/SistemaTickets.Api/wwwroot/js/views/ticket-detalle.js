@@ -213,26 +213,22 @@
 
     // Para responder o comentar
     function composer() {
-      const texto = h('textarea', { id: 'composer-texto', class: 'control', rows: '3', placeholder: esOrmen ? 'Acción realizada o respuesta para la localidad…' : 'Tu mensaje para Mesa de ayuda…' });
+      const texto = h('textarea', {
+        id: 'composer-texto', class: 'control', rows: '3',
+        placeholder: esOrmen ? 'Acción realizada o respuesta para la localidad…' : 'Tu mensaje para Mesa de ayuda…',
+      });
       const imgs = ui.selectorImagenes({ pegarEn: [texto], max: 4, etiqueta: 'Imágenes del comentario' });
-      const campos = h('fieldset', { class: 'pila', disabled: cerrado },
+      const form = h('form', { class: 'composer', novalidate: true },
         ui.campo({ nombre: 'texto', id: 'composer-texto', etiqueta: esOrmen ? 'Agregar comentario' : 'Responder', control: texto }),
-        cerrado ? h('div', { inert: true }, imgs.el) : imgs.el,
+        imgs.el,
         h('div', { class: 'fila-entre' },
           esOrmen ? ui.grupo({ nombre: 'visibilidad', etiqueta: '¿Quién lo ve?', requerido: true, control: opcionesVisibilidad('visibilidad') }) : h('span'),
           h('button', { type: 'submit', class: 'btn btn-primario' }, ui.icono('enviar', 'i-sm'), esOrmen ? 'Comentar' : 'Enviar')));
-      const form = h('form', { class: 'composer', novalidate: true },
-        cerrado ? ui.aviso('El ticket está cerrado. Para agregar comentarios o adjuntos, primero hay que reabrirlo.') : null,
-        campos);
-      if (cerrado) {
-        form.addEventListener('dragover', (e) => e.preventDefault());
-        form.addEventListener('drop', (e) => e.preventDefault());
-      }
       form.addEventListener('input', () => ctx.marcarSucio(!!texto.value.trim()));
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const boton = form.querySelector('button[type="submit"]');
-        if (cerrado || boton.disabled) return;
+        if (boton.disabled) return;
         const visibilidad = esOrmen ? ui.valorRadio(form, 'visibilidad') : 'PUBLICO';
         boton.disabled = true;
         try {
@@ -253,7 +249,7 @@
 
     const cardActividad = h('section', { class: 'hoja-seccion', 'aria-labelledby': 'sec-act' },
       h('div', { class: 'card-titulo' }, h('h2', { id: 'sec-act' }, 'Actividad')),
-      pestanas, listaAct, composer());
+      pestanas, listaAct, activo ? composer() : null);
 
     // ------------------------------------------------------------ Ventanas ---
     function abrirElevar() {
