@@ -38,7 +38,13 @@
     cargarSubsistemas(b ? b.subsistemaId : pre.subsistemaId || '');
     selSistema.addEventListener('change', () => cargarSubsistemas(''));
 
-    const segCri = ui.segmentado({ nombre: 'criticidad', valor: b ? b.criticidadId : '', opciones: S.catalogo('criticidades', true).map((c) => ({ valor: c.id, texto: c.nombre, punto: c.clase })) });
+    const ordenCriticidad = { 'cri-alta': 1, 'cri-media': 2, 'cri-baja': 3 };
+    const criticidades = S.catalogo('criticidades', true)
+      .sort((a, b) => (ordenCriticidad[a.id] ?? 4) - (ordenCriticidad[b.id] ?? 4));
+    const segCri = ui.segmentado({
+      nombre: 'criticidad', valor: b?.criticidadId ?? '',
+      opciones: criticidades.map((c) => ({ valor: c.id, texto: c.nombre, punto: ordenCriticidad[c.id] ? c.id : c.clase })),
+    });
     const selTipoProblema = esOperador ? ui.select({ id: 't-tipo-problema', valor: (b && b.tipoProblemaId) || 'tp-nodef', opciones: S.catalogo('tiposProblema', true).map((x) => ({ valor: x.id, texto: x.nombre })) }) : null;
     const inTitulo = h('input', { id: 't-titulo', class: 'control', type: 'text', maxlength: '120', autocomplete: 'off', value: b ? b.titulo : pre.titulo || '', placeholder: 'Por ejemplo: la impresora de la terminal no imprime' });
     const etiquetaDescripcion = b && esOperador ? 'Anotaciones del incidente' : 'Descripción';
@@ -68,7 +74,7 @@
     const tituloPagina = h('h1', { id: 'titulo-pagina', tabindex: '-1', class: 'sr-only' });
 
     // ------------------------------------------------------- Secciones ---
-    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: !!b?.privado });
+    const chkPrivado = esCliente ? null : h('input', { type: 'checkbox', id: 't-privado', checked: b ? !!b.privado : true });
     const iconoPrivado = esCliente ? null : h('span', { class: 'candado-privado', 'aria-hidden': 'true' });
     function pintarPrivacidad(animar) {
       if (!iconoPrivado) return;
@@ -99,8 +105,9 @@
 
     const opcionesDatos = h('div', { class: 'datos-opciones' },
       h('fieldset', { class: ['campo', 'criticidad-inline'], dataset: { campo: 'criticidadId' }, 'aria-describedby': 'criticidadId-error' },
-        h('legend', { class: 'sr-only' }, 'Criticidad'),
-        h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+        h('legend', null,
+          h('span', { id: 'criticidad-info', class: 'info-control', title: 'Alta: impacto crítico. Media: afecta parte del servicio. Baja: inconveniente menor.', 'aria-label': 'Información sobre criticidad' }, ui.icono('info', 'i-sm')),
+          'Criticidad'),
         segCri,
         h('div', { class: 'error-campo', id: 'criticidadId-error', hidden: true })));
 
@@ -119,7 +126,7 @@
         h('h2', { id: 'sec-problema' }, 'Problema'),
         esCliente ? null : h('label', { class: 'check check-privado compacto', for: 't-privado', title: 'Marcá esta opción para que sólo ORMEN vea el ticket.' },
           chkPrivado,
-          h('span', null, 'Ticket privado'),
+          h('span', { class: 'sr-only' }, 'Ticket privado'),
           iconoPrivado,
           h('span', { class: 'info-control', 'aria-hidden': 'true' }, ui.icono('info', 'i-sm')))),
       ui.campo({ nombre: 'titulo', id: 't-titulo', etiqueta: 'Título', requerido: true, control: inTitulo }),
