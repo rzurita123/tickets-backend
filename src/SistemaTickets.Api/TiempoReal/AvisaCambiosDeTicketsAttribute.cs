@@ -5,7 +5,7 @@ namespace SistemaTickets.Api.TiempoReal;
 
 /// Avisa a los usuarios conectados cuando una operación de escritura termina bien.
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class AvisaCambiosDeTicketsAttribute : Attribute, IAsyncResultFilter
+public abstract class AvisaCambiosAttribute(string aviso) : Attribute, IAsyncResultFilter
 {
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {
@@ -18,6 +18,10 @@ public sealed class AvisaCambiosDeTicketsAttribute : Attribute, IAsyncResultFilt
         }
 
         var hub = http.RequestServices.GetRequiredService<IHubContext<TicketsHub>>();
-        await hub.Clients.All.SendAsync(TicketsHub.TicketsCambiaron);
+        await hub.Clients.All.SendAsync(aviso);
     }
 }
+
+public sealed class AvisaCambiosDeTicketsAttribute() : AvisaCambiosAttribute(TicketsHub.TicketsCambiaron);
+
+public sealed class AvisaCambiosDeSolucionesAttribute() : AvisaCambiosAttribute(TicketsHub.SolucionesCambiaron);

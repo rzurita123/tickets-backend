@@ -63,6 +63,27 @@ public class TiempoRealTests(FabricaApi factory) : IClassFixture<FabricaApi>
     }
 
     [Fact]
+    public async Task Aprobar_una_solucion_avisa_al_operador()
+    {
+        var (operador, tokenOperador) = await Sesion("vpereira");
+        var (admin, _) = await Sesion("scabrera");
+        var alta = await operador.PostAsJsonAsync("/api/soluciones",
+            new SolicitudSolucion("Aviso en vivo", "Reiniciar la terminal.", "sis-caja", null, ["aviso"], null));
+        var propuesta = (await alta.Content.ReadFromJsonAsync<SolucionDto>())!;
+
+        await using var conexion = Conexion(tokenOperador);
+        var canal = Channel.CreateUnbounded<bool>();
+        conexion.On(TicketsHub.SolucionesCambiaron, () => { canal.Writer.TryWrite(true); });
+        await conexion.StartAsync();
+
+        var aprobada = await admin.PostAsync($"/api/soluciones/{propuesta.Codigo}/aprobar", null);
+        Assert.Equal(HttpStatusCode.OK, aprobada.StatusCode);
+
+        using var limite = new CancellationTokenSource(Espera);
+        await canal.Reader.ReadAsync(limite.Token);
+    }
+
+    [Fact]
     public async Task Una_operacion_rechazada_no_avisa()
     {
         var (cliente, tokenCliente) = await Sesion("mtechera");

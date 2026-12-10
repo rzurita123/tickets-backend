@@ -115,6 +115,7 @@ public class Ticket
     {
         Exigir(Estado == EstadoTicket.EnProceso, "Sólo se puede devolver a la cola un ticket En curso.");
         OperadorId = null;
+        QuitarElevacion();
         Cambiar(EstadoTicket.Abierto, fecha);
         Anotar(new Actividad { Tipo = TipoActividad.Liberacion, AutorId = autorId, Fecha = fecha, EstadoAnterior = EstadoTicket.EnProceso, EstadoNuevo = EstadoTicket.Abierto });
     }
@@ -179,6 +180,7 @@ public class Ticket
         Exigir(Estado == EstadoTicket.Cerrado, "Sólo se puede reabrir un ticket cerrado.");
         Cambiar(EstadoTicket.EnProceso, fecha);
         OperadorId = autorId;
+        QuitarElevacion();
         Anotar(new Actividad { Tipo = TipoActividad.Reapertura, AutorId = autorId, Fecha = fecha, Texto = motivo, OperadorId = autorId, EstadoAnterior = EstadoTicket.Cerrado, EstadoNuevo = EstadoTicket.EnProceso });
     }
 
@@ -188,6 +190,13 @@ public class Ticket
         Exigir(Privado != privado, privado ? "El ticket ya es privado." : "El ticket ya es visible para la localidad.");
         Privado = privado;
         Anotar(new Actividad { Tipo = TipoActividad.Privacidad, AutorId = autorId, Fecha = fecha, Privada = privado });
+    }
+
+    // La elevación queda en el historial; sólo se quita la marca vigente.
+    private void QuitarElevacion()
+    {
+        ElevadoAGrupoId = null;
+        ElevadoAUsuarioId = null;
     }
 
     private void Cambiar(EstadoTicket nuevo, DateTime fecha)
