@@ -213,6 +213,7 @@ public class TicketsTests(FabricaApi factory) : IClassFixture<FabricaApi>
         var reabierto = await Accion(operador, $"/api/tickets/{id}/reabrir", new SolicitudTexto("Volvió a fallar"));
         Assert.Equal("EN_PROCESO", reabierto.Estado);
         Assert.Null(reabierto.CerradoEn);
+        Assert.Null(reabierto.ElevadoA);
         Assert.DoesNotContain(reabierto.Actividad, a => a.Texto == comentario.Texto || a.Texto == "Comentario concurrente");
         var actualizado = await Accion(pando, $"/api/tickets/{id}/comentarios", comentario);
         Assert.Single(Assert.Single(actualizado.Actividad, a => a.Texto == comentario.Texto).Adjuntos);
