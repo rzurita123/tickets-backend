@@ -113,7 +113,7 @@ public class Ticket
 
     public void Liberar(int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se puede devolver a la cola un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se puede devolver a la cola un ticket En curso.");
         OperadorId = null;
         Cambiar(EstadoTicket.Abierto, fecha);
         Anotar(new Actividad { Tipo = TipoActividad.Liberacion, AutorId = autorId, Fecha = fecha, EstadoAnterior = EstadoTicket.EnProceso, EstadoNuevo = EstadoTicket.Abierto });
@@ -121,7 +121,7 @@ public class Ticket
 
     public void Elevar(int? grupoId, int? usuarioId, string motivo, int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se eleva un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se eleva un ticket En curso.");
         Exigir(grupoId is null != usuarioId is null, "Elegí a quién se eleva.");
         Exigir(grupoId != ElevadoAGrupoId || usuarioId != ElevadoAUsuarioId, "El ticket ya está elevado a ese destino.");
         Exigir(usuarioId is null || usuarioId != OperadorId, "Esa persona ya atiende el ticket.");
@@ -137,7 +137,7 @@ public class Ticket
 
     public void Bloquear(string motivo, bool privada, int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se bloquea un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se bloquea un ticket En curso.");
         Cambiar(EstadoTicket.Bloqueado, fecha);
         Anotar(new Actividad { Tipo = TipoActividad.Bloqueo, AutorId = autorId, Fecha = fecha, Texto = motivo, Privada = privada, EstadoAnterior = EstadoTicket.EnProceso, EstadoNuevo = EstadoTicket.Bloqueado });
     }
