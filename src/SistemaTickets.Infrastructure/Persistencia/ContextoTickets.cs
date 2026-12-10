@@ -62,7 +62,7 @@ public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbCon
         {
             e.ToTable("Tickets");
             e.Property(x => x.Titulo).HasMaxLength(200);
-            e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
             e.HasIndex(x => x.Numero).IsUnique();
             e.HasOne<Localidad>().WithMany().HasForeignKey(x => x.LocalidadId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Sistema>().WithMany().HasForeignKey(x => x.SistemaId).OnDelete(DeleteBehavior.Restrict);

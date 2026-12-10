@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using SistemaTickets.Api.Configuracion;
 using SistemaTickets.Api.Middleware;
@@ -94,13 +95,45 @@ await app.Services.PrepararBaseAsync(
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
-app.UseDefaultFiles();
-app.UseStaticFiles();
-app.UseCors(PoliticaCors);
-app.UseAuthentication();
-app.UseAuthorization();
-app.MapControllers();
+var rutaFrontend = Path.GetFullPath(Path.Combine(
+    app.Environment.ContentRootPath,
+    "..", "..", "..", "tickets-frontend"));
 
-await app.RunAsync();
+if (esDesarrollo && Directory.Exists(rutaFrontend))
+{
+    using var archivosFrontend = new PhysicalFileProvider(rutaFrontend);
+
+    app.UseWhen(
+        context =>
+        {
+            var ruta = context.Request.Path;
+            return ruta == "/" || ruta == "/index.html"
+                || ruta.StartsWithSegments("/css")
+                || ruta.StartsWithSegments("/js")
+                || ruta.StartsWithSegments("/assets");
+        },
+        frontend =>
+        {
+            frontend.UseDefaultFiles(new DefaultFilesOptions { FileProvider = archivosFrontend });
+            frontend.UseStaticFiles(new StaticFileOptions { FileProvider = archivosFrontend });
+        });
+
+    await EjecutarApi();
+}
+else
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    await EjecutarApi();
+}
+
+async Task EjecutarApi()
+{
+    app.UseCors(PoliticaCors);
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.MapControllers();
+    await app.RunAsync();
+}
 
 public partial class Program;

@@ -41,3 +41,8 @@ dotnet build
 dotnet test
 dotnet run --project src/SistemaTickets.Api
 ```
+
+Cloná `tickets-frontend` y `tickets-backend` en la misma carpeta. Con el perfil
+`http` de `SistemaTickets.Api`, la interfaz se abre en `http://localhost:5277/`
+y se sirve directamente desde `tickets-frontend`. Esto aplica solo en
+desarrollo: los despliegues no incluyen el frontend, que se publica aparte.

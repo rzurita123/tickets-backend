@@ -30,7 +30,29 @@ public class RepositorioTickets(ContextoTickets contexto) : IRepositorioTickets
 
     public void Eliminar(Ticket ticket) => contexto.Tickets.Remove(ticket);
 
-    public Task GuardarAsync(CancellationToken cancelacion = default) => contexto.SaveChangesAsync(cancelacion);
+    public async Task GuardarAsync(CancellationToken cancelacion = default)
+    {
+        var conComentarioNuevo = contexto.ChangeTracker.Entries<Actividad>()
+            .Where(a => a.State == EntityState.Added && a.Entity.Tipo == TipoActividad.Comentario)
+            .Select(a => a.Entity.TicketId)
+            .ToHashSet();
+
+        foreach (var ticket in contexto.ChangeTracker.Entries<Ticket>()
+            .Where(t => (t.State is EntityState.Modified or EntityState.Unchanged) && conComentarioNuevo.Contains(t.Entity.Id)))
+        {
+            // Fuerza el control de concurrencia incluso si la fecha del comentario coincide con la anterior.
+            ticket.Property(t => t.ActualizadoEn).IsModified = true;
+        }
+
+        try
+        {
+            await contexto.SaveChangesAsync(cancelacion);
+        }
+        catch (DbUpdateConcurrencyException e) when (e.Entries.Any(t => t.Entity is Ticket))
+        {
+            throw new ErrorTicket("El estado del ticket cambió. Actualizá la página antes de volver a intentarlo.");
+        }
+    }
 
     private IQueryable<Ticket> Completos() =>
         contexto.Tickets.Include(t => t.Actividades).Include(t => t.Adjuntos).AsSplitQuery();
