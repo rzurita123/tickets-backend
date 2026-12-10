@@ -11,4 +11,22 @@
     <ProjectReference Include="..\SistemaTickets.Infrastructure\SistemaTickets.Infrastructure.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <RutaFrontend Condition="'$(RutaFrontend)' == ''">$(MSBuildProjectDirectory)/../../../tickets-frontend</RutaFrontend>
+  </PropertyGroup>
+
+  <Target Name="IncluirFrontendEnPublicacion" AfterTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('$(RutaFrontend)/index.html')"
+           Text="No se encontró el frontend en $(RutaFrontend). Cloná tickets-frontend al lado de tickets-backend o indicá -p:RutaFrontend con la ruta del frontend." />
+    <ItemGroup>
+      <ArchivosFrontend Include="$(RutaFrontend)/index.html" Destino="wwwroot" />
+      <ArchivosFrontend Include="$(RutaFrontend)/css/**/*" Destino="wwwroot/css" />
+      <ArchivosFrontend Include="$(RutaFrontend)/js/**/*" Destino="wwwroot/js" />
+      <ArchivosFrontend Include="$(RutaFrontend)/assets/**/*" Destino="wwwroot/assets" />
+      <ResolvedFileToPublish Include="@(ArchivosFrontend)" CopyToPublishDirectory="Always">
+        <RelativePath>%(ArchivosFrontend.Destino)/%(ArchivosFrontend.RecursiveDir)%(ArchivosFrontend.Filename)%(ArchivosFrontend.Extension)</RelativePath>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>

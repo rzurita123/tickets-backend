@@ -14,10 +14,21 @@ jobs:
   verificar:
     name: Compilar y probar
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tickets-backend
     outputs:
       entorno: ${{ steps.entorno.outputs.nombre }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: tickets-backend
+
+      - uses: actions/checkout@v4
+        with:
+          repository: rzurita123/tickets-frontend
+          ref: ${{ (github.base_ref || github.ref_name) == 'main' && 'main' || 'develop' }}
+          path: tickets-frontend
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -28,14 +39,13 @@ jobs:
       - run: dotnet test --configuration Release --no-build
 
       - name: Publicar la Api
-        if: github.event_name != 'pull_request'
         run: dotnet publish src/SistemaTickets.Api --configuration Release --no-build --output publicacion
 
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: api
-          path: publicacion
+          path: tickets-backend/publicacion
           retention-days: 7
 
       - name: Elegir el entorno

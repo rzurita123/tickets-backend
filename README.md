@@ -41,3 +41,13 @@ dotnet build
 dotnet test
 dotnet run --project src/SistemaTickets.Api
 ```
+
+Cloná `tickets-frontend` y `tickets-backend` en la misma carpeta. Con el perfil
+`http` de `SistemaTickets.Api`, la interfaz se abre en `http://localhost:5277/`
+y se sirve directamente desde `tickets-frontend`.
+
+`dotnet publish src/SistemaTickets.Api -c Release` incluye `index.html`, `css`,
+`js` y `assets` en el `wwwroot` publicado. GitHub Actions usa `main` de
+`tickets-frontend` para producción y `develop` para las demás verificaciones y
+publicaciones. Si tenés el frontend en otra ruta,
+podés indicarla al publicar con `-p:RutaFrontend=<ruta-absoluta>`.
