@@ -148,7 +148,6 @@ public static class PlantillaCorreo
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 10px;"><tr>
             <td style="border-radius:999px;background:#1D78B4;"><a href="{href}" style="display:inline-block;padding:12px 26px;border-radius:999px;font-family:{Fuente};font-size:15px;font-weight:600;line-height:1;color:#FFFFFF;text-decoration:none;">{texto}</a></td>
             </tr></table>
-            <p style="margin:0 0 14px;font-size:13px;color:#5F6E7C;">Si el botón no funciona, entrá a <a href="{href}" style="color:#196BA2;word-break:break-all;">{href}</a></p>
             """;
     }
 

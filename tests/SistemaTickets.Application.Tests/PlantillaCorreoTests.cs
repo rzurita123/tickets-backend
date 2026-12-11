@@ -21,7 +21,7 @@ public class PlantillaCorreoTests
     {
         var correo = PlantillaCorreo.Armar(Aviso(null), 42, "https://tickets.example.org/");
 
-        Assert.Contains("href=\"https://tickets.example.org/#/tickets/42\"", correo.Html);
+        Assert.Single(correo.Html.Split("href=\"https://tickets.example.org/#/tickets/42\"").Skip(1));
         Assert.Contains("Ver el ticket #42", correo.Html);
         Assert.Contains("src=\"https://tickets.example.org/assets/logo-ormen.png\"", correo.Html);
         Assert.Contains($"{AvisosTicket.LineaDetalle}\nhttps://tickets.example.org/#/tickets/42", correo.Texto);
