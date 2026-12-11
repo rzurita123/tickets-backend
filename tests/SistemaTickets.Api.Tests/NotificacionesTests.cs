@@ -152,6 +152,10 @@ public class NotificacionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
             var pendiente = Assert.Single(await notificaciones.PendientesAsync(DateTime.MinValue, 500),
                 p => p.Notificacion.TicketId == ticket.Id && p.Notificacion.Asunto.EndsWith("registrado"));
             Assert.Equal(ticket.Numero, pendiente.NumeroTicket);
+            Assert.True(pendiente.ParaCliente);
+            var delTicket = (await notificaciones.PendientesAsync(DateTime.MinValue, 500)).Where(p => p.Notificacion.TicketId == ticket.Id).ToList();
+            Assert.Equal(3, delTicket.Count);
+            Assert.All(delTicket, p => Assert.Equal(!p.Notificacion.Asunto.StartsWith("Nuevo ticket"), p.ParaCliente));
             pendiente.Notificacion.Estado = EstadoNotificacion.Enviada;
             await notificaciones.GuardarAsync();
         }

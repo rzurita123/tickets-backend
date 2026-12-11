@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SistemaTickets.Application.Notificaciones;
 using SistemaTickets.Domain.Notificaciones;
+using SistemaTickets.Domain.Usuarios;
 using SistemaTickets.Infrastructure.Persistencia;
 
 namespace SistemaTickets.Infrastructure.Notificaciones;
@@ -35,7 +36,17 @@ public class NotificacionesEf(ContextoTickets contexto) : INotificaciones
             .Where(t => ids.Contains(t.Id))
             .Select(t => new { t.Id, t.Numero })
             .ToDictionaryAsync(t => t.Id, t => t.Numero, cancelacion);
-        return pendientes.Select(n => new CorreoPendiente(n, n.TicketId is int id ? numeros.GetValueOrDefault(id) : null)).ToList();
+        var destinatarios = pendientes.Where(n => n.DestinatarioId is not null).Select(n => n.DestinatarioId!.Value).Distinct().ToList();
+        var clientes = await contexto.Usuarios.AsNoTracking()
+            .Where(u => destinatarios.Contains(u.Id) && u.Rol == Rol.Cliente)
+            .Select(u => u.Id)
+            .ToListAsync(cancelacion);
+        return pendientes
+            .Select(n => new CorreoPendiente(
+                n,
+                n.TicketId is int id ? numeros.GetValueOrDefault(id) : null,
+                n.DestinatarioId is int d && clientes.Contains(d)))
+            .ToList();
     }
 
     public Task GuardarAsync(CancellationToken cancelacion = default) => contexto.SaveChangesAsync(cancelacion);

@@ -42,7 +42,7 @@ Los avisos se guardan en la base y, si está configurado el envío, salen por co
 - `Correo__Endpoint`: `https://<recurso>.communication.azure.com`, con la identidad administrada de la Api (o la sesión de `az login` en desarrollo) como colaboradora del recurso.
 - `Correo__CadenaConexion`: alternativa al endpoint, con la cadena de conexión del recurso.
 - `Correo__UrlSitio`: dirección del frontend, por ejemplo `https://tickets-frontend-develop.<cuenta>.workers.dev`. Con ella el correo lleva el logo y un botón al ticket.
-- `Correo__Copias__0`, `Correo__Copias__1`, …: casillas que reciben una copia de cada aviso, aunque el destinatario sea de ejemplo.
+- `Correo__Copias__0`, `Correo__Copias__1`, …: casillas que reciben una copia de cada aviso a un cliente, aunque su casilla sea de ejemplo.
 
 ## Uso
 

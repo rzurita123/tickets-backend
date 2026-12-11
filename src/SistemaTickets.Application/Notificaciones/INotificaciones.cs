@@ -2,7 +2,7 @@ using SistemaTickets.Domain.Notificaciones;
 
 namespace SistemaTickets.Application.Notificaciones;
 
-public record CorreoPendiente(Notificacion Notificacion, int? NumeroTicket);
+public record CorreoPendiente(Notificacion Notificacion, int? NumeroTicket, bool ParaCliente);
 
 /// Avisos a enviar. Se guardan junto con el resto de los cambios del pedido.
 public interface INotificaciones

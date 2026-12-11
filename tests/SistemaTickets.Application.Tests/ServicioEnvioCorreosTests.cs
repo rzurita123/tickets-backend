@@ -7,8 +7,11 @@ public class ServicioEnvioCorreosTests
 {
     private static readonly DateTime Ahora = new(2026, 12, 11, 15, 0, 0, DateTimeKind.Utc);
 
-    private static Notificacion Correo(string destino, int horasAtras = 0) => new()
+    private const int IdOperador = 1;
+
+    private static Notificacion Correo(string destino, int horasAtras = 0, int destinatarioId = 7) => new()
     {
+        DestinatarioId = destinatarioId,
         Destino = destino,
         Canal = CanalNotificacion.Correo,
         Asunto = "Ticket #1 registrado",
@@ -111,6 +114,18 @@ public class ServicioEnvioCorreosTests
     }
 
     [Fact]
+    public async Task Los_avisos_a_ORMEN_no_se_copian()
+    {
+        var correo = Correo("vpereira@ormen.example", destinatarioId: IdOperador);
+        var (servicio, _, enviador) = CrearConCopias(["emilia@correo.uy"], correo);
+
+        await servicio.EnviarPendientesAsync();
+
+        Assert.Empty(enviador.Destinos);
+        Assert.Equal(EstadoNotificacion.Fallida, correo.Estado);
+    }
+
+    [Fact]
     public async Task Las_copias_esperan_a_que_salga_el_aviso()
     {
         var correo = Correo("cliente@ormen.com.uy");
@@ -152,7 +167,7 @@ public class ServicioEnvioCorreosTests
 
         public Task<IReadOnlyList<CorreoPendiente>> PendientesAsync(DateTime desde, int limite, CancellationToken cancelacion = default) =>
             Task.FromResult<IReadOnlyList<CorreoPendiente>>(
-                todas.Where(n => n.Estado == EstadoNotificacion.Pendiente && n.CreadaEn >= desde).Take(limite).Select(n => new CorreoPendiente(n, 1)).ToList());
+                todas.Where(n => n.Estado == EstadoNotificacion.Pendiente && n.CreadaEn >= desde).Take(limite).Select(n => new CorreoPendiente(n, 1, n.DestinatarioId != IdOperador)).ToList());
 
         public Task GuardarAsync(CancellationToken cancelacion = default)
         {

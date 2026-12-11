@@ -16,7 +16,7 @@ public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorre
         var desde = reloj.GetUtcNow().UtcDateTime.AddHours(-opciones.HorasAntiguedadMaxima);
         var pendientes = await notificaciones.PendientesAsync(desde, Lote, cancelacion);
         var fallos = new List<FalloEnvio>();
-        foreach (var (notificacion, numeroTicket) in pendientes)
+        foreach (var (notificacion, numeroTicket, paraCliente) in pendientes)
         {
             if (SinEntrega(notificacion.Destino))
             {
@@ -42,7 +42,7 @@ public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorre
                 }
             }
 
-            if (notificacion.Estado != EstadoNotificacion.Pendiente)
+            if (paraCliente && notificacion.Estado != EstadoNotificacion.Pendiente)
             {
                 foreach (var copia in Copias(notificacion.Destino))
                 {
