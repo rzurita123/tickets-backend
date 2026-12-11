@@ -22,6 +22,28 @@ public class SolucionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
     }
 
     [Fact]
+    public async Task Un_operador_busca_solo_con_la_descripcion()
+    {
+        var operador = await factory.ClienteConSesion("vpereira");
+
+        var resultados = await operador.GetAsync("/api/soluciones/busqueda?texto=la impresora no imprime")
+            .Ok<List<ResultadoBusquedaDto>>();
+
+        Assert.Contains(resultados, r => r.Solucion == "sol-term-impresora");
+        Assert.Equal(resultados.OrderByDescending(r => r.Puntaje).Select(r => r.Puntaje), resultados.Select(r => r.Puntaje));
+    }
+
+    [Fact]
+    public async Task Un_cliente_no_puede_buscar_soluciones()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+
+        var respuesta = await cliente.GetAsync("/api/soluciones/busqueda?texto=impresora");
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Un_cliente_no_accede_a_las_soluciones()
     {
         var cliente = await factory.ClienteConSesion("mtechera");

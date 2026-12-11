@@ -17,6 +17,7 @@ public static class RegistroServicios
         servicios.AddScoped<ServicioCatalogos>();
         servicios.AddScoped<ServicioTickets>();
         servicios.AddScoped<ServicioSoluciones>();
+        servicios.AddScoped<ServicioBusquedaSoluciones>();
         servicios.AddScoped<ServicioParametros>();
         servicios.AddScoped<ServicioFavoritos>();
         servicios.AddScoped<ServicioConsultaTickets>();
