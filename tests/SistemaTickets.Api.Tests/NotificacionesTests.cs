@@ -16,7 +16,7 @@ public class NotificacionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
         await operador.PostAsJsonAsync($"/api/tickets/{ticket.Id}/comentarios", new SolicitudComentario("Nota interna.", true, null)).Ok<TicketDto>();
         var correos = await cliente.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>();
 
-        var correo = Assert.Single(correos, c => c.TicketId == ticket.Id);
+        var correo = Assert.Single(correos, c => c.TicketId == ticket.Id && c.Asunto.EndsWith("nueva respuesta de Mesa de ayuda"));
         Assert.Equal($"Ticket #{ticket.Numero}: nueva respuesta de Mesa de ayuda", correo.Asunto);
         Assert.Contains("\"Ya lo estamos viendo.\"", correo.Cuerpo);
         Assert.StartsWith("Hola Marcelo:", correo.Cuerpo);
@@ -57,5 +57,83 @@ public class NotificacionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
         var cierre = Assert.Single(correos, c => c.TicketId == ticket.Id && c.Asunto == $"Ticket #{ticket.Numero} cerrado");
         Assert.Contains("\"Quedó resuelto.\"", cierre.Cuerpo);
         Assert.DoesNotContain("Interno.", cierre.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Un_ticket_nuevo_avisa_al_cliente_y_a_Mesa_de_ayuda()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+        var admin = await factory.ClienteConSesion("scabrera");
+        var ticket = await cliente.CrearTicket("Recién creado");
+
+        var correos = (await admin.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>()).Where(c => c.TicketId == ticket.Id).ToList();
+
+        var confirmacion = Assert.Single(correos, c => c.Para == "mtechera");
+        Assert.Equal($"Ticket #{ticket.Numero} registrado", confirmacion.Asunto);
+        Assert.Contains($"Registramos tu ticket #{ticket.Numero} \"Recién creado\".", confirmacion.Cuerpo);
+        Assert.EndsWith("Mesa de ayuda ORMEN", confirmacion.Cuerpo);
+        var aMesa = correos.Where(c => c.Asunto == $"Nuevo ticket #{ticket.Numero}: Recién creado").ToList();
+        Assert.Equal(["nacosta", "vpereira"], aMesa.Select(c => c.Para).Order());
+        Assert.All(aMesa, c => Assert.Contains("Localidad: Ciudad de Pando", c.Cuerpo));
+    }
+
+    [Fact]
+    public async Task Quien_registra_un_ticket_no_recibe_su_propio_aviso()
+    {
+        var operador = await factory.ClienteConSesion("vpereira");
+        var ticket = await operador.CrearTicket("Registrado por ORMEN", 7);
+
+        var correos = (await operador.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>()).Where(c => c.TicketId == ticket.Id).ToList();
+
+        var aviso = Assert.Single(correos);
+        Assert.Equal("nacosta", aviso.Para);
+        Assert.StartsWith("Hola Nicolás:", aviso.Cuerpo);
+        Assert.Contains("Valeria Pereira registró el ticket", aviso.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Devolver_a_la_cola_avisa_al_cliente_el_cambio_de_estado()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+        var operador = await factory.ClienteConSesion("vpereira");
+        var ticket = await cliente.CrearTicket("Vuelve a la cola");
+        await operador.PostAsJsonAsync($"/api/tickets/{ticket.Id}/asignar", new SolicitudAsignar("vpereira")).Ok<TicketDto>();
+
+        await operador.PostAsync($"/api/tickets/{ticket.Id}/liberar", null).Ok<TicketDto>();
+        var correos = await cliente.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>();
+
+        var aviso = Assert.Single(correos, c => c.TicketId == ticket.Id && c.Asunto == $"Ticket #{ticket.Numero}: el estado cambió a Abierto");
+        Assert.Contains("Volvió a la cola de Mesa de ayuda", aviso.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Un_comentario_del_cliente_avisa_a_quien_atiende_el_ticket()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+        var operador = await factory.ClienteConSesion("nacosta");
+        var ticket = await cliente.CrearTicket("Con comentario del cliente");
+        await operador.PostAsJsonAsync($"/api/tickets/{ticket.Id}/asignar", new SolicitudAsignar("nacosta")).Ok<TicketDto>();
+
+        await cliente.PostAsJsonAsync($"/api/tickets/{ticket.Id}/comentarios", new SolicitudComentario("Sigue sin imprimir.", false, null)).Ok<TicketDto>();
+        var correos = await operador.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>();
+
+        var aviso = Assert.Single(correos, c => c.TicketId == ticket.Id && c.Asunto.Contains("nuevo comentario"));
+        Assert.Equal("nacosta", aviso.Para);
+        Assert.Equal($"Ticket #{ticket.Numero}: nuevo comentario de Marcelo Techera", aviso.Asunto);
+        Assert.Contains("\"Sigue sin imprimir.\"", aviso.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Sin_responsable_el_comentario_del_cliente_avisa_a_Mesa_de_ayuda()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+        var operador = await factory.ClienteConSesion("vpereira");
+        var ticket = await cliente.CrearTicket("Sin asignar con comentario");
+
+        await cliente.PostAsJsonAsync($"/api/tickets/{ticket.Id}/comentarios", new SolicitudComentario("¿Alguna novedad?", false, null)).Ok<TicketDto>();
+        var correos = await operador.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>();
+
+        var avisos = correos.Where(c => c.TicketId == ticket.Id && c.Asunto.Contains("nuevo comentario")).ToList();
+        Assert.Equal(["nacosta", "vpereira"], avisos.Select(c => c.Para).Order());
     }
 }

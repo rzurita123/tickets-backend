@@ -136,6 +136,13 @@ public class ServicioTickets(
         });
 
         await tickets.GuardarAsync(cancelacion);
+        await AvisarAsync(ticket, usuario, MotivoAviso.Registro, null, cancelacion);
+        if (!opciones.RegistroDirecto)
+        {
+            await AvisarOrmenAsync(ticket, usuario, AvisoOrmen.NuevoTicket,
+                $"Localidad: {localidad.Nombre}\nSistema: {sistema.Nombre}\nCriticidad: {criticidad.Nombre}", cancelacion);
+        }
+
         var resumen = $"#{ticket.Numero} · {ticket.Titulo}";
         Auditar(usuario, opciones.RegistroDirecto ? OperacionesAuditoria.TicketCerradoDirecto : OperacionesAuditoria.TicketCreado, ticket,
             opciones.RegistroDirecto || !desdeBorrador ? resumen : resumen + " (desde un borrador)");
@@ -231,6 +238,10 @@ public class ServicioTickets(
         {
             await AvisarAsync(ticket, usuario, MotivoAviso.Comentario, Mensaje(limpio), cancelacion);
         }
+        else if (!usuario.EsOrmen)
+        {
+            await AvisarOrmenAsync(ticket, usuario, AvisoOrmen.Comentario, $"\"{limpio}\"", cancelacion);
+        }
 
         await tickets.GuardarAsync(cancelacion);
         return ticket;
@@ -251,12 +262,13 @@ public class ServicioTickets(
         }, cancelacion);
 
     public Task<Ticket?> LiberarAsync(Usuario usuario, int id, CancellationToken cancelacion = default) =>
-        TratarAsync(usuario, id, ticket =>
+        TratarAsync(usuario, id, async ticket =>
         {
             var de = ticket.Estado;
             ticket.Liberar(usuario.Id, Ahora);
             Auditar(usuario, OperacionesAuditoria.Liberacion, ticket, $"{Cambio(de, ticket.Estado)} · sin asignar");
-            return Task.CompletedTask;
+            await AvisarAsync(ticket, usuario, MotivoAviso.Estado,
+                "Volvió a la cola de Mesa de ayuda: lo va a tomar la próxima persona disponible.", cancelacion);
         }, cancelacion);
 
     public Task<Ticket?> ElevarAsync(Usuario usuario, int id, string? grupo, string? persona, string? motivo, CancellationToken cancelacion = default) =>
@@ -513,6 +525,20 @@ public class ServicioTickets(
         if (AvisosTicket.Componer(ticket, creador, actor, motivo, detalle, Ahora) is { } aviso)
         {
             notificaciones.Encolar(aviso);
+        }
+    }
+
+    private async Task AvisarOrmenAsync(Ticket ticket, Usuario actor, AvisoOrmen aviso, string? detalle, CancellationToken cancelacion)
+    {
+        var activos = (await usuarios.ListarAsync(cancelacion)).Where(u => u.Activo).ToList();
+        var responsables = activos.Where(u => u.Id == ticket.OperadorId || u.Id == ticket.ElevadoAUsuarioId).ToList();
+        var destinatarios = responsables.Count > 0 ? responsables : activos.Where(u => u.Rol == Rol.Operador).ToList();
+        foreach (var destinatario in destinatarios)
+        {
+            if (AvisosTicket.ComponerParaOrmen(ticket, destinatario, actor, aviso, detalle, Ahora) is { } notificacion)
+            {
+                notificaciones.Encolar(notificacion);
+            }
         }
     }
 
