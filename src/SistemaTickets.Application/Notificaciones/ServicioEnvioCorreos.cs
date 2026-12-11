@@ -1,0 +1,53 @@
+using SistemaTickets.Domain.Notificaciones;
+
+namespace SistemaTickets.Application.Notificaciones;
+
+public record FalloEnvio(Notificacion Notificacion, Exception Error);
+
+public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorreo enviador, OpcionesCorreo opciones, TimeProvider reloj)
+{
+    private const int Lote = 50;
+
+    private static readonly string[] DestinosSinEntrega =
+        [".example", ".test", ".invalid", ".localhost", "@example.com", "@example.org", "@example.net"];
+
+    public async Task<IReadOnlyList<FalloEnvio>> EnviarPendientesAsync(CancellationToken cancelacion = default)
+    {
+        var desde = reloj.GetUtcNow().UtcDateTime.AddHours(-opciones.HorasAntiguedadMaxima);
+        var pendientes = await notificaciones.PendientesAsync(desde, Lote, cancelacion);
+        var fallos = new List<FalloEnvio>();
+        foreach (var notificacion in pendientes)
+        {
+            if (SinEntrega(notificacion.Destino))
+            {
+                notificacion.Estado = EstadoNotificacion.Fallida;
+            }
+            else
+            {
+                try
+                {
+                    await enviador.EnviarAsync(notificacion.Destino, notificacion.Asunto, notificacion.Cuerpo, cancelacion);
+                    notificacion.Estado = EstadoNotificacion.Enviada;
+                    notificacion.EnviadaEn = reloj.GetUtcNow().UtcDateTime;
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    notificacion.Intentos++;
+                    if (notificacion.Intentos >= opciones.MaxIntentos)
+                    {
+                        notificacion.Estado = EstadoNotificacion.Fallida;
+                    }
+
+                    fallos.Add(new FalloEnvio(notificacion, error));
+                }
+            }
+
+            await notificaciones.GuardarAsync(cancelacion);
+        }
+
+        return fallos;
+    }
+
+    private static bool SinEntrega(string destino) =>
+        DestinosSinEntrega.Any(d => destino.Trim().EndsWith(d, StringComparison.OrdinalIgnoreCase));
+}

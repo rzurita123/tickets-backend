@@ -22,4 +22,13 @@ public class NotificacionesEf(ContextoTickets contexto) : INotificaciones
             .Take(limite)
             .ToListAsync(cancelacion);
     }
+
+    public async Task<IReadOnlyList<Notificacion>> PendientesAsync(DateTime desde, int limite, CancellationToken cancelacion = default) =>
+        await contexto.Notificaciones
+            .Where(n => n.Estado == EstadoNotificacion.Pendiente && n.Canal == CanalNotificacion.Correo && n.CreadaEn >= desde)
+            .OrderBy(n => n.CreadaEn).ThenBy(n => n.Id)
+            .Take(limite)
+            .ToListAsync(cancelacion);
+
+    public Task GuardarAsync(CancellationToken cancelacion = default) => contexto.SaveChangesAsync(cancelacion);
 }

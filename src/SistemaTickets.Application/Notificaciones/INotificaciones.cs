@@ -9,4 +9,8 @@ public interface INotificaciones
 
     /// Sin destinatario: todas (para ORMEN).
     Task<IReadOnlyList<Notificacion>> ListarAsync(int? destinatarioId, int limite, CancellationToken cancelacion = default);
+
+    Task<IReadOnlyList<Notificacion>> PendientesAsync(DateTime desde, int limite, CancellationToken cancelacion = default);
+
+    Task GuardarAsync(CancellationToken cancelacion = default);
 }
