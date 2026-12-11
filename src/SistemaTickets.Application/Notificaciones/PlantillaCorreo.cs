@@ -21,7 +21,7 @@ public static class PlantillaCorreo
         ["Cerrado"] = ("#E6F2E8", "#2E6B3A"),
     };
 
-    public static CorreoSaliente Armar(Notificacion notificacion, int? numeroTicket, string? urlSitio)
+    public static CorreoSaliente Armar(Notificacion notificacion, int? numeroTicket, string? urlSitio, string? copiaPara = null)
     {
         var sitio = string.IsNullOrWhiteSpace(urlSitio) ? null : urlSitio.Trim().TrimEnd('/');
         var enlace = sitio is not null && numeroTicket is int n ? $"{sitio}/#/tickets/{n}" : null;
@@ -33,10 +33,17 @@ public static class PlantillaCorreo
                 : $"{texto}\n\n{enlace}";
         }
 
-        return new CorreoSaliente(notificacion.Destino, notificacion.Asunto, texto, Html(notificacion, numeroTicket, sitio, enlace));
+        if (copiaPara is null)
+        {
+            return new CorreoSaliente(notificacion.Destino, notificacion.Asunto, texto, Html(notificacion, notificacion.Asunto, null, numeroTicket, sitio, enlace));
+        }
+
+        var aviso = $"Copia del aviso enviado a {notificacion.Destino}.";
+        var asunto = $"[Copia] {notificacion.Asunto}";
+        return new CorreoSaliente(copiaPara, asunto, $"{aviso}\n\n{texto}", Html(notificacion, asunto, aviso, numeroTicket, sitio, enlace));
     }
 
-    private static string Html(Notificacion notificacion, int? numeroTicket, string? sitio, string? enlace)
+    private static string Html(Notificacion notificacion, string asuntoCorreo, string? aviso, int? numeroTicket, string? sitio, string? enlace)
     {
         var bloques = notificacion.Cuerpo.Replace("\r\n", "\n").Split("\n\n");
         var linea = Array.IndexOf(bloques, AvisosTicket.LineaDetalle);
@@ -71,6 +78,9 @@ public static class PlantillaCorreo
         }
 
         var asunto = Codificar(notificacion.Asunto);
+        var copia = aviso is null
+            ? string.Empty
+            : $"<p style=\"margin:0 0 18px;padding:10px 14px;background:#FBF4E3;border-radius:10px;font-size:13px;color:#7A5C12;\">{Codificar(aviso)}</p>";
         return $"""
             <!DOCTYPE html>
             <html lang="es">
@@ -78,7 +88,7 @@ public static class PlantillaCorreo
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="color-scheme" content="light">
-            <title>{asunto}</title>
+            <title>{Codificar(asuntoCorreo)}</title>
             </head>
             <body style="margin:0;padding:0;background:#EDEFF2;">
             <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#EDEFF2;">{Codificar(resumen ?? notificacion.Asunto)}</div>
@@ -88,6 +98,7 @@ public static class PlantillaCorreo
             <tr><td style="background:#285D83;padding:18px 28px;">{Marca(sitio)}</td></tr>
             <tr><td style="height:4px;line-height:4px;font-size:0;background:#D6B169;">&nbsp;</td></tr>
             <tr><td style="padding:28px 28px 8px;font-family:{Fuente};font-size:16px;line-height:1.5;color:#3A4753;">
+            {copia}
             <h1 style="margin:0 0 18px;font-family:{Fuente};font-size:22px;line-height:1.3;font-weight:600;color:#1C3A5A;">{asunto}</h1>
             {cuerpo}
             </td></tr>

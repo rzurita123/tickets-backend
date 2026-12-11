@@ -16,11 +16,14 @@ public class ServicioEnvioCorreosTests
         CreadaEn = Ahora.AddHours(-horasAtras),
     };
 
-    private static (ServicioEnvioCorreos Servicio, NotificacionesFalsas Bandeja, EnviadorFalso Enviador) Crear(params Notificacion[] pendientes)
+    private static (ServicioEnvioCorreos Servicio, NotificacionesFalsas Bandeja, EnviadorFalso Enviador) Crear(params Notificacion[] pendientes) =>
+        CrearConCopias([], pendientes);
+
+    private static (ServicioEnvioCorreos Servicio, NotificacionesFalsas Bandeja, EnviadorFalso Enviador) CrearConCopias(string[] copias, params Notificacion[] pendientes)
     {
         var bandeja = new NotificacionesFalsas(pendientes);
         var enviador = new EnviadorFalso();
-        return (new ServicioEnvioCorreos(bandeja, enviador, new OpcionesCorreo { MaxIntentos = 2, UrlSitio = "https://tickets.example.org/" }, new RelojFijo(Ahora)), bandeja, enviador);
+        return (new ServicioEnvioCorreos(bandeja, enviador, new OpcionesCorreo { MaxIntentos = 2, UrlSitio = "https://tickets.example.org/", Copias = copias }, new RelojFijo(Ahora)), bandeja, enviador);
     }
 
     [Fact]
@@ -79,6 +82,65 @@ public class ServicioEnvioCorreosTests
         Assert.Equal(EstadoNotificacion.Pendiente, viejo.Estado);
     }
 
+    [Fact]
+    public async Task Manda_una_copia_a_cada_casilla_de_la_lista()
+    {
+        var correo = Correo("cliente@ormen.com.uy");
+        var (servicio, _, enviador) = CrearConCopias(["emilia@correo.uy", " ALAN@correo.uy ", "alan@correo.uy", "Cliente@ormen.com.uy"], correo);
+
+        await servicio.EnviarPendientesAsync();
+
+        Assert.Equal(["cliente@ormen.com.uy", "emilia@correo.uy", "ALAN@correo.uy"], enviador.Destinos);
+        var copia = enviador.Enviados[1];
+        Assert.Equal("[Copia] Ticket #1 registrado", copia.Asunto);
+        Assert.StartsWith("Copia del aviso enviado a cliente@ormen.com.uy.", copia.Texto);
+        Assert.Contains("Copia del aviso enviado a cliente@ormen.com.uy.", copia.Html);
+        Assert.DoesNotContain("Copia del aviso", enviador.Enviados[0].Html);
+    }
+
+    [Fact]
+    public async Task Las_copias_salen_aunque_el_destinatario_sea_de_ejemplo()
+    {
+        var correo = Correo("vpereira@ormen.example");
+        var (servicio, _, enviador) = CrearConCopias(["emilia@correo.uy"], correo);
+
+        await servicio.EnviarPendientesAsync();
+
+        Assert.Equal(["emilia@correo.uy"], enviador.Destinos);
+        Assert.Equal(EstadoNotificacion.Fallida, correo.Estado);
+    }
+
+    [Fact]
+    public async Task Las_copias_esperan_a_que_salga_el_aviso()
+    {
+        var correo = Correo("cliente@ormen.com.uy");
+        var (servicio, _, enviador) = CrearConCopias(["emilia@correo.uy"], correo);
+        enviador.Fallan.Add("cliente@ormen.com.uy");
+
+        await servicio.EnviarPendientesAsync();
+        Assert.Empty(enviador.Destinos);
+
+        enviador.Fallan.Clear();
+        await servicio.EnviarPendientesAsync();
+        await servicio.EnviarPendientesAsync();
+
+        Assert.Equal(["cliente@ormen.com.uy", "emilia@correo.uy"], enviador.Destinos);
+    }
+
+    [Fact]
+    public async Task Una_copia_que_falla_no_cambia_el_aviso()
+    {
+        var correo = Correo("cliente@ormen.com.uy");
+        var (servicio, _, enviador) = CrearConCopias(["emilia@correo.uy"], correo);
+        enviador.Fallan.Add("emilia@correo.uy");
+
+        var fallos = await servicio.EnviarPendientesAsync();
+
+        Assert.Equal("emilia@correo.uy", Assert.Single(fallos).Destino);
+        Assert.Equal(EstadoNotificacion.Enviada, correo.Estado);
+        Assert.Equal(0, correo.Intentos);
+    }
+
     private sealed class NotificacionesFalsas(Notificacion[] todas) : INotificaciones
     {
         public int Guardados { get; private set; }
@@ -107,9 +169,11 @@ public class ServicioEnvioCorreosTests
 
         public bool Falla { get; set; }
 
+        public HashSet<string> Fallan { get; } = [];
+
         public Task EnviarAsync(CorreoSaliente correo, CancellationToken cancelacion = default)
         {
-            if (Falla)
+            if (Falla || Fallan.Contains(correo.Destino))
             {
                 throw new InvalidOperationException("Sin servicio");
             }

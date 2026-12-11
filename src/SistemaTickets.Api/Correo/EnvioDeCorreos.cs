@@ -16,7 +16,7 @@ public class EnvioDeCorreos(IServiceScopeFactory ambitos, OpcionesCorreo opcione
                 var envio = ambito.ServiceProvider.GetRequiredService<ServicioEnvioCorreos>();
                 foreach (var fallo in await envio.EnviarPendientesAsync(stoppingToken))
                 {
-                    log.LogWarning(fallo.Error, "No se pudo enviar el correo {Id} (intento {Intento}).", fallo.Notificacion.Id, fallo.Notificacion.Intentos);
+                    log.LogWarning(fallo.Error, "No se pudo enviar el correo {Id} a {Destino} (intento {Intento}).", fallo.Notificacion.Id, fallo.Destino, fallo.Notificacion.Intentos);
                 }
             }
             catch (Exception error) when (error is not OperationCanceledException)

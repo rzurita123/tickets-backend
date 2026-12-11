@@ -2,7 +2,7 @@ using SistemaTickets.Domain.Notificaciones;
 
 namespace SistemaTickets.Application.Notificaciones;
 
-public record FalloEnvio(Notificacion Notificacion, Exception Error);
+public record FalloEnvio(Notificacion Notificacion, string Destino, Exception Error);
 
 public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorreo enviador, OpcionesCorreo opciones, TimeProvider reloj)
 {
@@ -38,7 +38,22 @@ public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorre
                         notificacion.Estado = EstadoNotificacion.Fallida;
                     }
 
-                    fallos.Add(new FalloEnvio(notificacion, error));
+                    fallos.Add(new FalloEnvio(notificacion, notificacion.Destino, error));
+                }
+            }
+
+            if (notificacion.Estado != EstadoNotificacion.Pendiente)
+            {
+                foreach (var copia in Copias(notificacion.Destino))
+                {
+                    try
+                    {
+                        await enviador.EnviarAsync(PlantillaCorreo.Armar(notificacion, numeroTicket, opciones.UrlSitio, copia), cancelacion);
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        fallos.Add(new FalloEnvio(notificacion, copia, error));
+                    }
                 }
             }
 
@@ -47,6 +62,13 @@ public class ServicioEnvioCorreos(INotificaciones notificaciones, IEnviadorCorre
 
         return fallos;
     }
+
+    private IEnumerable<string> Copias(string destino) =>
+        opciones.Copias
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Where(c => !c.Equals(destino.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
     private static bool SinEntrega(string destino) =>
         DestinosSinEntrega.Any(d => destino.Trim().EndsWith(d, StringComparison.OrdinalIgnoreCase));
