@@ -113,15 +113,16 @@ public class Ticket
 
     public void Liberar(int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se puede devolver a la cola un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se puede devolver a la cola un ticket En curso.");
         OperadorId = null;
+        QuitarElevacion();
         Cambiar(EstadoTicket.Abierto, fecha);
         Anotar(new Actividad { Tipo = TipoActividad.Liberacion, AutorId = autorId, Fecha = fecha, EstadoAnterior = EstadoTicket.EnProceso, EstadoNuevo = EstadoTicket.Abierto });
     }
 
     public void Elevar(int? grupoId, int? usuarioId, string motivo, int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se eleva un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se eleva un ticket En curso.");
         Exigir(grupoId is null != usuarioId is null, "Elegí a quién se eleva.");
         Exigir(grupoId != ElevadoAGrupoId || usuarioId != ElevadoAUsuarioId, "El ticket ya está elevado a ese destino.");
         Exigir(usuarioId is null || usuarioId != OperadorId, "Esa persona ya atiende el ticket.");
@@ -137,7 +138,7 @@ public class Ticket
 
     public void Bloquear(string motivo, bool privada, int autorId, DateTime fecha)
     {
-        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se bloquea un ticket En proceso.");
+        Exigir(Estado == EstadoTicket.EnProceso, "Sólo se bloquea un ticket En curso.");
         Cambiar(EstadoTicket.Bloqueado, fecha);
         Anotar(new Actividad { Tipo = TipoActividad.Bloqueo, AutorId = autorId, Fecha = fecha, Texto = motivo, Privada = privada, EstadoAnterior = EstadoTicket.EnProceso, EstadoNuevo = EstadoTicket.Bloqueado });
     }
@@ -179,6 +180,7 @@ public class Ticket
         Exigir(Estado == EstadoTicket.Cerrado, "Sólo se puede reabrir un ticket cerrado.");
         Cambiar(EstadoTicket.EnProceso, fecha);
         OperadorId = autorId;
+        QuitarElevacion();
         Anotar(new Actividad { Tipo = TipoActividad.Reapertura, AutorId = autorId, Fecha = fecha, Texto = motivo, OperadorId = autorId, EstadoAnterior = EstadoTicket.Cerrado, EstadoNuevo = EstadoTicket.EnProceso });
     }
 
@@ -188,6 +190,13 @@ public class Ticket
         Exigir(Privado != privado, privado ? "El ticket ya es privado." : "El ticket ya es visible para la localidad.");
         Privado = privado;
         Anotar(new Actividad { Tipo = TipoActividad.Privacidad, AutorId = autorId, Fecha = fecha, Privada = privado });
+    }
+
+    // La elevación queda en el historial; sólo se quita la marca vigente.
+    private void QuitarElevacion()
+    {
+        ElevadoAGrupoId = null;
+        ElevadoAUsuarioId = null;
     }
 
     private void Cambiar(EstadoTicket nuevo, DateTime fecha)

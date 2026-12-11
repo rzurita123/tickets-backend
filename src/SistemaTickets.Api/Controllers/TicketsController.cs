@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaTickets.Api.Seguridad;
+using SistemaTickets.Api.TiempoReal;
 using SistemaTickets.Application.Tickets;
 using SistemaTickets.Application.Usuarios;
 using SistemaTickets.Domain.Tickets;
@@ -11,6 +12,7 @@ namespace SistemaTickets.Api.Controllers;
 [ApiController]
 [Route("api/tickets")]
 [Authorize]
+[AvisaCambiosDeTickets]
 public class TicketsController(ServicioTickets tickets, MapeadorTickets mapeador, IRepositorioUsuarios usuarios) : ControllerBase
 {
     [HttpGet]

@@ -207,7 +207,7 @@ public static class DatosIniciales
             "lgomez", "Lagomar", "sis-online", "sub-online-conexion",
             "cri-baja", "tp-configuracion", 4), 4));
 
-        // 3 tickets en proceso.
+        // 3 tickets en curso.
         var t5 = Registrar(Nuevo(
             "Falla en envío de archivos",
             "Los archivos no están llegando al destino esperado.",

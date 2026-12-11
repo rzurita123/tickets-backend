@@ -32,8 +32,8 @@ public class AuditoriaTests(FabricaApi factory) : IClassFixture<FabricaApi>
 
         var registros = await admin.GetAsync($"/api/auditoria?ticketId={ticket.Id}").Ok<List<RegistroAuditoriaDto>>();
 
-        Assert.Contains(registros, r => r.Operacion == "ASIGNACION" && r.Detalle == "Atiende: Valeria Pereira · Abierto → En proceso");
-        Assert.Contains(registros, r => r.Operacion == "CIERRE" && r.Detalle == "En proceso → Cerrado");
+        Assert.Contains(registros, r => r.Operacion == "ASIGNACION" && r.Detalle == "Atiende: Valeria Pereira · Abierto → En curso");
+        Assert.Contains(registros, r => r.Operacion == "CIERRE" && r.Detalle == "En curso → Cerrado");
     }
 
     [Fact]

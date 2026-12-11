@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using SistemaTickets.Api.Configuracion;
 using SistemaTickets.Api.Middleware;
 using SistemaTickets.Api.Seguridad;
+using SistemaTickets.Api.TiempoReal;
 using SistemaTickets.Application.Catalogos;
 using SistemaTickets.Application.Tickets;
 using SistemaTickets.Application.Usuarios;
@@ -33,6 +34,7 @@ var cadenaConexion = configuracion.GetConnectionString("Tickets")
     ?? throw new InvalidOperationException("Falta la cadena de conexión Tickets.");
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -63,6 +65,20 @@ builder.Services
             ValidAudience = jwt.Audiencia,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Clave)),
             ClockSkew = TimeSpan.FromMinutes(1),
+        };
+        // El navegador no puede mandar cabeceras al abrir un WebSocket: el token viaja en la query.
+        o.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = contexto =>
+            {
+                var token = contexto.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && contexto.Request.Path.StartsWithSegments(TicketsHub.Ruta))
+                {
+                    contexto.Token = token;
+                }
+
+                return Task.CompletedTask;
+            },
         };
     });
 builder.Services.AddAuthorization(o => o.AgregarPoliticas());
@@ -133,6 +149,7 @@ async Task EjecutarApi()
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
+    app.MapHub<TicketsHub>(TicketsHub.Ruta, o => o.CloseOnAuthenticationExpiration = true);
     await app.RunAsync();
 }
 

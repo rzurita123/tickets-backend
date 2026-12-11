@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SistemaTickets.Api.Seguridad;
+using SistemaTickets.Api.TiempoReal;
 using SistemaTickets.Application.Catalogos;
 using SistemaTickets.Application.Soluciones;
 using SistemaTickets.Application.Usuarios;
@@ -26,6 +27,7 @@ public record SolicitudRechazo(string? Motivo);
 [ApiController]
 [Route("api/soluciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
+[AvisaCambiosDeSoluciones]
 public class SolucionesController(
     ServicioSoluciones servicio, IUsuarioActual actual, IRepositorioUsuarios usuarios, ICatalogoLectura catalogos) : ControllerBase
 {

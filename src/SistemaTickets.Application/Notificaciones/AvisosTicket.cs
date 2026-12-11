@@ -73,7 +73,7 @@ public static class AvisosTicket
     {
         EstadoTicket.Borrador => "Borrador",
         EstadoTicket.Abierto => "Abierto",
-        EstadoTicket.EnProceso => "En proceso",
+        EstadoTicket.EnProceso => "En curso",
         EstadoTicket.Bloqueado => "Bloqueado",
         EstadoTicket.Cerrado => "Cerrado",
         _ => estado.ToString(),
