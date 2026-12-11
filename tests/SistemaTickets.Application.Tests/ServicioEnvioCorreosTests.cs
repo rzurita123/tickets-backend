@@ -20,7 +20,7 @@ public class ServicioEnvioCorreosTests
     {
         var bandeja = new NotificacionesFalsas(pendientes);
         var enviador = new EnviadorFalso();
-        return (new ServicioEnvioCorreos(bandeja, enviador, new OpcionesCorreo { MaxIntentos = 2 }, new RelojFijo(Ahora)), bandeja, enviador);
+        return (new ServicioEnvioCorreos(bandeja, enviador, new OpcionesCorreo { MaxIntentos = 2, UrlSitio = "https://tickets.example.org/" }, new RelojFijo(Ahora)), bandeja, enviador);
     }
 
     [Fact]
@@ -33,6 +33,7 @@ public class ServicioEnvioCorreosTests
 
         Assert.Empty(fallos);
         Assert.Equal(["cliente@ormen.com.uy"], enviador.Destinos);
+        Assert.Contains("https://tickets.example.org/#/tickets/1", enviador.Enviados[0].Html);
         Assert.Equal(EstadoNotificacion.Enviada, correo.Estado);
         Assert.Equal(Ahora, correo.EnviadaEn);
         Assert.True(bandeja.Guardados > 0);
@@ -87,9 +88,9 @@ public class ServicioEnvioCorreosTests
         public Task<IReadOnlyList<Notificacion>> ListarAsync(int? destinatarioId, int limite, CancellationToken cancelacion = default) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<Notificacion>> PendientesAsync(DateTime desde, int limite, CancellationToken cancelacion = default) =>
-            Task.FromResult<IReadOnlyList<Notificacion>>(
-                todas.Where(n => n.Estado == EstadoNotificacion.Pendiente && n.CreadaEn >= desde).Take(limite).ToList());
+        public Task<IReadOnlyList<CorreoPendiente>> PendientesAsync(DateTime desde, int limite, CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyList<CorreoPendiente>>(
+                todas.Where(n => n.Estado == EstadoNotificacion.Pendiente && n.CreadaEn >= desde).Take(limite).Select(n => new CorreoPendiente(n, 1)).ToList());
 
         public Task GuardarAsync(CancellationToken cancelacion = default)
         {
@@ -100,18 +101,20 @@ public class ServicioEnvioCorreosTests
 
     private sealed class EnviadorFalso : IEnviadorCorreo
     {
-        public List<string> Destinos { get; } = [];
+        public List<CorreoSaliente> Enviados { get; } = [];
+
+        public IEnumerable<string> Destinos => Enviados.Select(c => c.Destino);
 
         public bool Falla { get; set; }
 
-        public Task EnviarAsync(string destino, string asunto, string cuerpo, CancellationToken cancelacion = default)
+        public Task EnviarAsync(CorreoSaliente correo, CancellationToken cancelacion = default)
         {
             if (Falla)
             {
                 throw new InvalidOperationException("Sin servicio");
             }
 
-            Destinos.Add(destino);
+            Enviados.Add(correo);
             return Task.CompletedTask;
         }
     }

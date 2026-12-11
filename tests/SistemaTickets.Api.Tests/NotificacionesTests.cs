@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using SistemaTickets.Api.Controllers;
+using SistemaTickets.Application.Notificaciones;
+using SistemaTickets.Domain.Notificaciones;
 
 namespace SistemaTickets.Api.Tests;
 
@@ -135,5 +138,25 @@ public class NotificacionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
 
         var avisos = correos.Where(c => c.TicketId == ticket.Id && c.Asunto.Contains("nuevo comentario")).ToList();
         Assert.Equal(["nacosta", "vpereira"], avisos.Select(c => c.Para).Order());
+    }
+
+    [Fact]
+    public async Task Los_correos_pendientes_traen_el_numero_y_se_marcan_como_enviados()
+    {
+        var cliente = await factory.ClienteConSesion("mtechera");
+        var ticket = await cliente.CrearTicket("Pendiente de envío");
+
+        await using (var ambito = factory.Services.CreateAsyncScope())
+        {
+            var notificaciones = ambito.ServiceProvider.GetRequiredService<INotificaciones>();
+            var pendiente = Assert.Single(await notificaciones.PendientesAsync(DateTime.MinValue, 500),
+                p => p.Notificacion.TicketId == ticket.Id && p.Notificacion.Asunto.EndsWith("registrado"));
+            Assert.Equal(ticket.Numero, pendiente.NumeroTicket);
+            pendiente.Notificacion.Estado = EstadoNotificacion.Enviada;
+            await notificaciones.GuardarAsync();
+        }
+
+        var correos = await cliente.GetAsync("/api/notificaciones").Ok<List<NotificacionDto>>();
+        Assert.Equal("ENVIADA", Assert.Single(correos, c => c.TicketId == ticket.Id && c.Asunto.EndsWith("registrado")).Estado);
     }
 }

@@ -41,6 +41,7 @@ Los avisos se guardan en la base y, si está configurado el envío, salen por co
 - `Correo__Remitente`: dirección del dominio conectado al recurso, por ejemplo `DoNotReply@<dominio>.azurecomm.net`.
 - `Correo__Endpoint`: `https://<recurso>.communication.azure.com`, con la identidad administrada de la Api (o la sesión de `az login` en desarrollo) como colaboradora del recurso.
 - `Correo__CadenaConexion`: alternativa al endpoint, con la cadena de conexión del recurso.
+- `Correo__UrlSitio`: dirección del frontend, por ejemplo `https://tickets-frontend-develop.<cuenta>.workers.dev`. Con ella el correo lleva el logo y un botón al ticket.
 
 ## Uso
 

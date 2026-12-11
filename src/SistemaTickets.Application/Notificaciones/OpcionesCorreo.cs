@@ -10,6 +10,8 @@ public class OpcionesCorreo
 
     public string? Remitente { get; set; }
 
+    public string? UrlSitio { get; set; }
+
     public int SegundosEntreEnvios { get; set; } = 15;
 
     public int HorasAntiguedadMaxima { get; set; } = 24;

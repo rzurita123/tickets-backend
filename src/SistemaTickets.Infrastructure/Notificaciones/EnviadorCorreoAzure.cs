@@ -11,9 +11,9 @@ public class EnviadorCorreoAzure(OpcionesCorreo opciones) : IEnviadorCorreo
         ? new EmailClient(new Uri(opciones.Endpoint!), new DefaultAzureCredential())
         : new EmailClient(opciones.CadenaConexion);
 
-    public async Task EnviarAsync(string destino, string asunto, string cuerpo, CancellationToken cancelacion = default)
+    public async Task EnviarAsync(CorreoSaliente correo, CancellationToken cancelacion = default)
     {
-        var mensaje = new EmailMessage(opciones.Remitente!, destino, new EmailContent(asunto) { PlainText = cuerpo });
+        var mensaje = new EmailMessage(opciones.Remitente!, correo.Destino, new EmailContent(correo.Asunto) { PlainText = correo.Texto, Html = correo.Html });
         await _cliente.SendAsync(WaitUntil.Started, mensaje, cancelacion);
     }
 }

@@ -1,6 +1,8 @@
 namespace SistemaTickets.Application.Notificaciones;
 
+public record CorreoSaliente(string Destino, string Asunto, string Texto, string Html);
+
 public interface IEnviadorCorreo
 {
-    Task EnviarAsync(string destino, string asunto, string cuerpo, CancellationToken cancelacion = default);
+    Task EnviarAsync(CorreoSaliente correo, CancellationToken cancelacion = default);
 }

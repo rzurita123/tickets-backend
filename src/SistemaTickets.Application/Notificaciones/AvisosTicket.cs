@@ -25,6 +25,8 @@ public enum AvisoOrmen
 /// Correo al creador del ticket cuando ORMEN lo actualiza, sólo con información pública, y a ORMEN cuando entra un ticket o comenta el cliente.
 public static class AvisosTicket
 {
+    public const string LineaDetalle = "Podés ver el detalle ingresando al Sistema de tickets.";
+
     public static Notificacion? Componer(Ticket ticket, Usuario? creador, Usuario actor, MotivoAviso motivo, string? detalle, DateTime ahora)
     {
         if (ticket.Privado || creador is not { Rol: Rol.Cliente, Activo: true })
@@ -102,7 +104,7 @@ public static class AvisosTicket
         }
 
         lineas.Add(string.Empty);
-        lineas.Add("Podés ver el detalle ingresando al Sistema de tickets.");
+        lineas.Add(LineaDetalle);
         lineas.Add(string.Empty);
         lineas.Add(firma);
 
