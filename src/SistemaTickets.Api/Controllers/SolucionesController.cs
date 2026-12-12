@@ -24,12 +24,18 @@ public record SolicitudPropuesta(
 
 public record SolicitudRechazo(string? Motivo);
 
+/// Una coincidencia: del catálogo (Solucion) o de la resolución de un ticket (TicketId).
+public record ResultadoBusquedaDto(
+    string Tipo, string? Solucion, int? TicketId, int Puntaje, IEnumerable<MotivoCoincidencia> Motivos,
+    IEnumerable<string> Palabras, int Usos, int Parecidos, int Similitud);
+
 [ApiController]
 [Route("api/soluciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
 [AvisaCambiosDeSoluciones]
 public class SolucionesController(
-    ServicioSoluciones servicio, IUsuarioActual actual, IRepositorioUsuarios usuarios, ICatalogoLectura catalogos) : ControllerBase
+    ServicioSoluciones servicio, ServicioBusquedaSoluciones busqueda, IUsuarioActual actual,
+    IRepositorioUsuarios usuarios, ICatalogoLectura catalogos) : ControllerBase
 {
     private Dictionary<int, string>? _usuarios;
 
@@ -44,6 +50,25 @@ public class SolucionesController(
         }
 
         return dtos;
+    }
+
+    /// Soluciones históricas parecidas a la descripción de un problema; no requiere ticket y la clasificación es opcional.
+    [HttpGet("busqueda")]
+    public async Task<IEnumerable<ResultadoBusquedaDto>> Buscar(
+        [FromQuery] string? texto, [FromQuery] string? sistema, [FromQuery] string? subsistema,
+        [FromQuery] int? localidadId, [FromQuery] string? tipoProblema, [FromQuery] int? limite,
+        CancellationToken cancelacion)
+    {
+        var consulta = new ConsultaSoluciones(
+            texto,
+            await catalogos.IdAsync(TipoCatalogo.Sistemas, sistema, cancelacion),
+            await catalogos.IdAsync(TipoCatalogo.Subsistemas, subsistema, cancelacion),
+            localidadId,
+            limite,
+            await catalogos.IdAsync(TipoCatalogo.TiposProblema, tipoProblema, cancelacion));
+        var resultados = await busqueda.BuscarAsync(await actual.ObtenerAsync(cancelacion), consulta, cancelacion);
+        return resultados.Select(r => new ResultadoBusquedaDto(
+            r.Tipo.ToString().ToLowerInvariant(), r.CodigoSolucion, r.TicketId, r.Puntaje, r.Motivos, r.Palabras, r.Usos, r.Parecidos, r.Similitud));
     }
 
     [HttpGet("{codigo}")]

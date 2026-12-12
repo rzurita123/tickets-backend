@@ -18,6 +18,9 @@ public interface IRepositorioSoluciones
     /// Tickets cerrados que aplicaron cada solución, por id de solución.
     Task<IReadOnlyDictionary<int, int>> ContarUsosAsync(CancellationToken cancelacion = default);
 
+    /// Resoluciones de todos los tickets cerrados.
+    Task<IReadOnlyList<ResolucionHistorica>> ListarResolucionesAsync(CancellationToken cancelacion = default);
+
     void Agregar(Solucion solucion);
 
     Task GuardarAsync(CancellationToken cancelacion = default);
