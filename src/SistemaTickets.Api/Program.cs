@@ -13,7 +13,7 @@ using SistemaTickets.Application.Usuarios;
 using SistemaTickets.Infrastructure.Persistencia;
 using SistemaTickets.Infrastructure.Seguridad;
 
-const string PoliticaCors = "Frontend";
+const string politicaCors = "Frontend";
 
 var builder = WebApplication.CreateBuilder(args);
 var configuracion = builder.Configuration;
@@ -84,7 +84,7 @@ builder.Services
 builder.Services.AddAuthorization(o => o.AgregarPoliticas());
 
 var origenes = configuracion.GetSection("Cors:Origenes").Get<string[]>() ?? [];
-builder.Services.AddCors(o => o.AddPolicy(PoliticaCors, p =>
+builder.Services.AddCors(o => o.AddPolicy(politicaCors, p =>
 {
     if (esDesarrollo)
     {
@@ -145,12 +145,10 @@ else
 
 async Task EjecutarApi()
 {
-    app.UseCors(PoliticaCors);
+    app.UseCors(politicaCors);
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
     app.MapHub<TicketsHub>(TicketsHub.Ruta, o => o.CloseOnAuthenticationExpiration = true);
     await app.RunAsync();
 }
-
-public partial class Program;

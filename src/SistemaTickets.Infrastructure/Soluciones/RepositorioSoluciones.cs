@@ -38,6 +38,15 @@ public class RepositorioSoluciones(ContextoTickets contexto) : IRepositorioSoluc
             .Select(g => new { Id = g.Key, Usos = g.Count() })
             .ToDictionaryAsync(x => x.Id, x => x.Usos, cancelacion);
 
+    public async Task<IReadOnlyList<ResolucionHistorica>> ListarResolucionesAsync(CancellationToken cancelacion = default) =>
+        await contexto.Tickets
+            .AsNoTracking()
+            .Where(t => t.Estado == EstadoTicket.Cerrado && t.Resolucion != null)
+            .Select(t => new ResolucionHistorica(
+                t.Id, t.Titulo, t.Descripcion, t.Resolucion!, t.SistemaId, t.SubsistemaId, t.LocalidadId, t.CerradoEn,
+                t.SolucionAplicadaId, t.TipoProblemaId))
+            .ToListAsync(cancelacion);
+
     public void Agregar(Solucion solucion) => contexto.Soluciones.Add(solucion);
 
     public Task GuardarAsync(CancellationToken cancelacion = default) => contexto.SaveChangesAsync(cancelacion);
