@@ -1,10 +1,13 @@
 ﻿using SistemaTickets.Api.Controllers;
+using SistemaTickets.Api.Correo;
 using SistemaTickets.Api.Seguridad;
 using SistemaTickets.Application.Catalogos;
 using SistemaTickets.Application.Favoritos;
+using SistemaTickets.Application.Notificaciones;
 using SistemaTickets.Application.Soluciones;
 using SistemaTickets.Application.Tickets;
 using SistemaTickets.Application.Usuarios;
+using SistemaTickets.Infrastructure.Notificaciones;
 
 namespace SistemaTickets.Api.Configuracion;
 
@@ -29,6 +32,21 @@ public static class RegistroServicios
     {
         servicios.AddHttpContextAccessor();
         servicios.AddScoped<IUsuarioActual, UsuarioActualHttp>();
+        return servicios;
+    }
+
+    public static IServiceCollection AddCorreo(this IServiceCollection servicios, IConfiguration configuracion)
+    {
+        var opciones = configuracion.GetSection(OpcionesCorreo.Seccion).Get<OpcionesCorreo>() ?? new OpcionesCorreo();
+        if (!opciones.Configurado)
+        {
+            return servicios;
+        }
+
+        servicios.AddSingleton(opciones);
+        servicios.AddSingleton<IEnviadorCorreo, EnviadorCorreoAzure>();
+        servicios.AddScoped<ServicioEnvioCorreos>();
+        servicios.AddHostedService<EnvioDeCorreos>();
         return servicios;
     }
 }

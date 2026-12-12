@@ -9,7 +9,7 @@ namespace SistemaTickets.Api.Controllers;
 public record NotificacionDto(
     int Id, DateTime Fecha, int? TicketId, string? Para, string Destino, string Canal, string Asunto, string Cuerpo, string Estado);
 
-/// Correos a las localidades. Un cliente ve los suyos; ORMEN, todos.
+/// Correos de los tickets. Un cliente ve los suyos; ORMEN, todos.
 [ApiController]
 [Route("api/notificaciones")]
 [Authorize]
