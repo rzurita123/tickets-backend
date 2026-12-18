@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -131,8 +132,36 @@ if (esDesarrollo && Directory.Exists(rutaFrontend))
         },
         frontend =>
         {
-            frontend.UseDefaultFiles(new DefaultFilesOptions { FileProvider = archivosFrontend });
-            frontend.UseStaticFiles(new StaticFileOptions { FileProvider = archivosFrontend });
+            // Solo en desarrollo: una URL nueva por carga evita reutilizar JS y CSS antiguos.
+            frontend.Use(async (contexto, siguiente) =>
+            {
+                var solicitud = contexto.Request;
+                if ((solicitud.Path != "/" && solicitud.Path != "/index.html") ||
+                    (!HttpMethods.IsGet(solicitud.Method) && !HttpMethods.IsHead(solicitud.Method)))
+                {
+                    await siguiente(contexto);
+                    return;
+                }
+
+                var respuesta = contexto.Response;
+                respuesta.ContentType = "text/html; charset=utf-8";
+                respuesta.Headers.CacheControl = "no-store";
+                if (HttpMethods.IsHead(solicitud.Method)) return;
+
+                var html = await File.ReadAllTextAsync(
+                    Path.Combine(rutaFrontend, "index.html"), contexto.RequestAborted);
+                var version = Guid.NewGuid().ToString("N");
+                html = Regex.Replace(html,
+                    """\b(?:src|href)="(?:js|css)/[^"?#]+\.(?:js|css)(?<consulta>\?[^"#]*)?(?=["#])""",
+                    m => m.Value + (m.Groups["consulta"].Success ? "&amp;" : "?") + "dev=" + version);
+                await respuesta.WriteAsync(html, contexto.RequestAborted);
+            });
+            frontend.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = archivosFrontend,
+                OnPrepareResponse = contexto =>
+                    contexto.Context.Response.Headers.CacheControl = "no-store"
+            });
         });
 
     await EjecutarApi();
