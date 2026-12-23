@@ -45,6 +45,7 @@ public static class OperacionesAuditoria
     public const string SolucionEditada = "SOLUCION_EDITADA";
     public const string SolucionAprobada = "SOLUCION_APROBADA";
     public const string SolucionRechazada = "SOLUCION_RECHAZADA";
+    public const string SolucionDescartada = "SOLUCION_DESCARTADA";
     public const string Catalogo = "CATALOGO";
     public const string Parametros = "PARAMETROS";
     public const string AccesoDenegado = "ACCESO_DENEGADO";

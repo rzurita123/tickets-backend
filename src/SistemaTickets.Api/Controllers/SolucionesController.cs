@@ -89,6 +89,10 @@ public class SolucionesController(
         return solucion is null ? NotFound() : await DtoAsync(solucion, cancelacion);
     }
 
+    [HttpDelete("{codigo}")]
+    public async Task<IActionResult> Descartar(string codigo, CancellationToken cancelacion) =>
+        await servicio.DescartarAsync(await actual.ObtenerAsync(cancelacion), codigo, cancelacion) ? NoContent() : NotFound();
+
     /// Propone la resolución de un ticket cerrado como solución reutilizable.
     [HttpPost("propuestas")]
     public async Task<ActionResult<SolucionDto>> Proponer(SolicitudPropuesta s, CancellationToken cancelacion)

@@ -23,5 +23,7 @@ public interface IRepositorioSoluciones
 
     void Agregar(Solucion solucion);
 
+    void Eliminar(Solucion solucion);
+
     Task GuardarAsync(CancellationToken cancelacion = default);
 }

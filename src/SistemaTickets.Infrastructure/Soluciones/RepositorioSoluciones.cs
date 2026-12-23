@@ -49,5 +49,7 @@ public class RepositorioSoluciones(ContextoTickets contexto) : IRepositorioSoluc
 
     public void Agregar(Solucion solucion) => contexto.Soluciones.Add(solucion);
 
+    public void Eliminar(Solucion solucion) => contexto.Soluciones.Remove(solucion);
+
     public Task GuardarAsync(CancellationToken cancelacion = default) => contexto.SaveChangesAsync(cancelacion);
 }

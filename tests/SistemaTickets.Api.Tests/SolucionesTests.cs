@@ -112,6 +112,54 @@ public class SolucionesTests(FabricaApi factory) : IClassFixture<FabricaApi>
     }
 
     [Fact]
+    public async Task Un_operador_edita_su_propuesta_solo_mientras_esta_pendiente()
+    {
+        var autor = await factory.ClienteConSesion("vpereira");
+        var otro = await factory.ClienteConSesion("nacosta");
+        var admin = await factory.ClienteConSesion("scabrera");
+        var propuesta = await autor.PostAsJsonAsync("/api/soluciones", Nueva("Propuesta propia", "propia")).Ok<SolucionDto>();
+        var ruta = $"/api/soluciones/{propuesta.Codigo}";
+        var cambios = Nueva("Propuesta corregida", "propia");
+
+        var deOtro = await otro.PutAsJsonAsync(ruta, cambios);
+        var editada = await autor.PutAsJsonAsync(ruta, cambios).Ok<SolucionDto>();
+        await admin.PostAsync($"{ruta}/aprobar", null).Ok<SolucionDto>();
+        var yaAprobada = await autor.PutAsJsonAsync(ruta, cambios);
+
+        Assert.Equal(HttpStatusCode.Forbidden, deOtro.StatusCode);
+        Assert.Equal("Propuesta corregida", editada.Titulo);
+        Assert.Equal("PENDIENTE", editada.Estado);
+        Assert.Equal(HttpStatusCode.Forbidden, yaAprobada.StatusCode);
+    }
+
+    [Fact]
+    public async Task Solo_quien_la_creo_descarta_una_solucion_pendiente()
+    {
+        var autor = await factory.ClienteConSesion("vpereira");
+        var otro = await factory.ClienteConSesion("nacosta");
+        var admin = await factory.ClienteConSesion("scabrera");
+        var propuesta = await autor.PostAsJsonAsync("/api/soluciones", Nueva("Para descartar", "descartar")).Ok<SolucionDto>();
+        var aprobada = await autor.PostAsJsonAsync("/api/soluciones", Nueva("Para conservar", "conservar")).Ok<SolucionDto>();
+        await admin.PostAsync($"/api/soluciones/{aprobada.Codigo}/aprobar", null).Ok<SolucionDto>();
+
+        var rechazada = await autor.PostAsJsonAsync("/api/soluciones", Nueva("Ya rechazada", "rechazada")).Ok<SolucionDto>();
+        await admin.PostAsJsonAsync($"/api/soluciones/{rechazada.Codigo}/rechazar", new SolicitudRechazo("Repetida.")).Ok<SolucionDto>();
+
+        var yaRechazada = await autor.DeleteAsync($"/api/soluciones/{rechazada.Codigo}");
+        var deOtro = await otro.DeleteAsync($"/api/soluciones/{propuesta.Codigo}");
+        var deAdmin = await admin.DeleteAsync($"/api/soluciones/{propuesta.Codigo}");
+        var deAutor = await autor.DeleteAsync($"/api/soluciones/{propuesta.Codigo}");
+        var yaAprobada = await autor.DeleteAsync($"/api/soluciones/{aprobada.Codigo}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, deOtro.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, deAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, deAutor.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await autor.GetAsync($"/api/soluciones/{propuesta.Codigo}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, yaAprobada.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, yaRechazada.StatusCode);
+    }
+
+    [Fact]
     public async Task Sin_palabras_clave_devuelve_400_con_el_campo()
     {
         var operador = await factory.ClienteConSesion("vpereira");
