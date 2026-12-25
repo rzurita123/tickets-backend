@@ -92,13 +92,20 @@ public class ServicioSoluciones(
         return solucion;
     }
 
+    /// El administrador edita cualquiera; un operador, sólo la propia mientras está por aprobar.
     public async Task<Solucion?> EditarAsync(Usuario usuario, string codigo, DatosSolucion datos, CancellationToken cancelacion = default)
     {
-        ExigirAdministrador(usuario, "Sólo un administrador puede modificar soluciones reutilizables.");
+        ExigirOrmen(usuario);
         var solucion = await soluciones.BuscarAsync(codigo, cancelacion);
         if (solucion is null)
         {
             return null;
+        }
+
+        var propiaPendiente = solucion.PropuestaPorId == usuario.Id && solucion.Estado == EstadoSolucion.Pendiente;
+        if (usuario.Rol != Rol.Administrador && !propiaPendiente)
+        {
+            throw new SinPermisoException("Sólo podés modificar tus propuestas mientras están por aprobar.");
         }
 
         var campos = await ValidarAsync(datos, cancelacion);
@@ -113,6 +120,29 @@ public class ServicioSoluciones(
         Auditar(usuario, OperacionesAuditoria.SolucionEditada, solucion, solucion.Titulo);
         await soluciones.GuardarAsync(cancelacion);
         return solucion;
+    }
+
+    /// Sólo quien la creó puede descartarla, y mientras esté por aprobar. Devuelve false si no existe.
+    public async Task<bool> DescartarAsync(Usuario usuario, string codigo, CancellationToken cancelacion = default)
+    {
+        ExigirOrmen(usuario);
+        var solucion = await soluciones.BuscarAsync(codigo, cancelacion);
+        if (solucion is null)
+        {
+            return false;
+        }
+
+        if (solucion.PropuestaPorId != usuario.Id)
+        {
+            throw new SinPermisoException("Sólo quien creó la solución puede descartarla.");
+        }
+
+        Exigir(solucion.Estado == EstadoSolucion.Pendiente, "Sólo se puede descartar una solución que está por aprobar.");
+
+        soluciones.Eliminar(solucion);
+        Auditar(usuario, OperacionesAuditoria.SolucionDescartada, solucion, solucion.Titulo);
+        await soluciones.GuardarAsync(cancelacion);
+        return true;
     }
 
     /// La resolución de un ticket cerrado da origen a una solución por aprobar.

@@ -241,6 +241,8 @@ public class ServicioBusquedaSolucionesTests
 
     private sealed class SolucionesFalsas(IReadOnlyList<Solucion> catalogo, IReadOnlyList<ResolucionHistorica> tickets) : IRepositorioSoluciones
     {
+        public void Eliminar(Solucion solucion) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<Solucion>> ListarAsync(CancellationToken cancelacion = default) => Task.FromResult(catalogo);
 
         public Task<IReadOnlyList<ResolucionHistorica>> ListarResolucionesAsync(CancellationToken cancelacion = default) =>
