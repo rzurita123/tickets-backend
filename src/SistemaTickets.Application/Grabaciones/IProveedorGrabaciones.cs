@@ -1,7 +1,10 @@
 namespace SistemaTickets.Application.Grabaciones;
 
 public sealed record Grabacion(string Id, DateTime FechaHora, string Interno, string Telefono,
-    string? Etiqueta, double DuracionSegundos, bool TieneTranscripcion = false);
+    string? Etiqueta, double DuracionSegundos, bool TieneTranscripcion = false)
+{
+    public string? TranscribiendoPor { get; init; }
+}
 
 public interface IProveedorGrabaciones
 {

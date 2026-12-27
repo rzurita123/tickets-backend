@@ -118,7 +118,7 @@ La clave primaria combina Origen y GrabacionId. Local toma el ID entre paréntes
 
 1. GET /api/grabaciones consulta los identificadores ya guardados en una sola consulta y completa tieneTranscripcion para cada elemento.
 2. GET /api/grabaciones/{id}/transcripcion consulta exclusivamente la base de datos. Devuelve 404 si aún no hay texto. Los operadores y administradores pueden consultarlo incluso si el WAV dejó de estar disponible.
-3. POST /api/grabaciones/{id}/transcribir primero busca el resultado por origen e ID. Si falta, espera el turno compartido y vuelve a consultar antes de abrir el WAV. Guarda el resultado con SaveChangesAsync antes de devolver reutilizada=false. Si ya existía, devuelve reutilizada=true y los datos originales, incluido el tiempo de procesamiento. Un error o texto vacío permite reintentar.
+3. POST /api/grabaciones/{id}/transcribir primero busca el resultado por origen e ID. Si falta, reserva la llamada para el usuario autenticado y espera el turno compartido. Un segundo POST sobre la misma llamada recibe 409 con transcribiendoPor mientras la reserva esté activa. El listado incluye transcribiendoPor y SignalR avisa al reservar y al liberar, también ante error o cancelación. Guarda el resultado con SaveChangesAsync antes de devolver reutilizada=false. Si ya existía, devuelve reutilizada=true y los datos originales, incluido el tiempo de procesamiento. Un error o texto vacío permite reintentar.
 
 SolicitadaPorId identifica al usuario que generó el resultado. No forma parte del filtro de lectura. FechaUtc corresponde al momento de generación. La tabla guarda texto y metadatos, sin contenido de audio. Borrar un WAV no borra el texto.
 

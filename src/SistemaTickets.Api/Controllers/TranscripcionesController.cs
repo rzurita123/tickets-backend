@@ -36,6 +36,7 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status504GatewayTimeout)]
@@ -77,7 +78,7 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
             if (id != null)
             {
                 var usuario = await actual.ObtenerAsync(cancelacion);
-                var (datos, reutilizada) = await grabaciones.TranscribirAsync(id, usuario.Id, elegido, cancelacion);
+                var (datos, reutilizada) = await grabaciones.TranscribirAsync(id, usuario.Id, usuario.NombreUsuario, elegido, cancelacion);
                 if (datos is null) return NotFound();
                 return Respuesta(datos, reutilizada);
             }
@@ -85,6 +86,10 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
             var resultado = await servicio.TranscribirAsync(flujo, elegido, cancelacion);
             return new ResultadoPrueba(resultado.Modelo.ToString(), "es", resultado.DuracionAudio.TotalSeconds,
                 resultado.TiempoProcesamiento.TotalSeconds, resultado.Texto);
+        }
+        catch (TranscripcionEnCursoException ex)
+        {
+            return Conflict(new { transcribiendoPor = ex.Operador });
         }
         catch (InvalidDataException)
         {

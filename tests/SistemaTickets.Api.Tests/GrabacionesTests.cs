@@ -181,10 +181,14 @@ public class GrabacionesTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await segundo.GetAsync(get)).StatusCode);
         var solicitud = primero.PostAsync(post, null);
         await motor.Inicio.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        var otra = segundo.PostAsync(post + "?modelo=SmallQ5", null);
+        var enCurso = Assert.Single(await segundo.GetAsync(Ruta).Ok<Grabacion[]>());
+        Assert.Equal("vpereira", enCurso.TranscribiendoPor);
+        using var conflicto = await segundo.PostAsync(post + "?modelo=SmallQ5", null);
+        Assert.Equal(HttpStatusCode.Conflict, conflicto.StatusCode);
+        Assert.Contains("vpereira", await conflicto.Content.ReadAsStringAsync());
         motor.Continuar.SetResult();
         var original = await solicitud.Ok<ResultadoPrueba>();
-        var compartida = await otra.Ok<ResultadoPrueba>();
+        var compartida = await segundo.PostAsync(post, null).Ok<ResultadoPrueba>();
         Assert.False(original.Reutilizada);
         Assert.NotNull(original.FechaUtc);
         Assert.Equal(original with { Reutilizada = true }, compartida);

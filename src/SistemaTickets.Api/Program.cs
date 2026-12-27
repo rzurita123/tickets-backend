@@ -69,6 +69,7 @@ builder.Services.AddScoped<IRepositorioGrabaciones, RepositorioGrabaciones>();
 builder.Services.AddSingleton<SincronizadorGrabaciones>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SincronizadorGrabaciones>());
 builder.Services.AddSingleton<TurnoTranscripcion>();
+builder.Services.AddSingleton<IAvisosTranscripcion, AvisosTranscripcion>();
 builder.Services.AddScoped<ServicioGrabaciones>();
 builder.Services.AddScoped<IRepositorioTranscripciones, RepositorioTranscripciones>();
 var directorioGrabaciones = configuracion["Grabaciones:Directorio"];
