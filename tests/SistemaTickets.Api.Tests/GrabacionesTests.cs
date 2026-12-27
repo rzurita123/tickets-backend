@@ -64,5 +64,43 @@ public class GrabacionesTests : IDisposable
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await operador.GetAsync(Ruta)).StatusCode);
     }
 
+    [Fact]
+    public async Task AudioDevuelveWavCompletoYPermiteSolicitarRangos()
+    {
+        Crear(1);
+        var original = File.ReadAllBytes(carpeta.GetFiles().Single().FullName);
+        using var fabrica = new FabricaLocal(carpeta.FullName);
+        using var cliente = await fabrica.ClienteConSesion("vpereira");
+        const string ruta = Ruta + "/1/audio";
+        using var respuesta = await cliente.GetAsync(ruta);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("audio/wav", respuesta.Content.Headers.ContentType?.MediaType);
+        Assert.True(respuesta.Headers.CacheControl?.NoStore);
+        Assert.Equal(original, await respuesta.Content.ReadAsByteArrayAsync());
+
+        cliente.DefaultRequestHeaders.Range = new(4, 43);
+        using var parcial = await cliente.GetAsync(ruta);
+        Assert.Equal(HttpStatusCode.PartialContent, parcial.StatusCode);
+        Assert.Equal($"bytes 4-43/{original.Length}", parcial.Content.Headers.ContentRange?.ToString());
+        Assert.Equal(original[4..44], await parcial.Content.ReadAsByteArrayAsync());
+        cliente.DefaultRequestHeaders.Range = new(original.Length, null);
+        Assert.Equal(HttpStatusCode.RequestedRangeNotSatisfiable, (await cliente.GetAsync(ruta)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AudioRequierePermisosYUnIdentificadorValido()
+    {
+        Crear(1);
+        File.WriteAllBytes(Path.Combine(carpeta.FullName, "[]_3050-123_20261222130000(2).wav"), [1]);
+        using var fabrica = new FabricaLocal(carpeta.FullName);
+        using var anonimo = fabrica.CreateClient();
+        using var externo = await fabrica.ClienteConSesion("mtechera");
+        using var operador = await fabrica.ClienteConSesion("vpereira");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.GetAsync(Ruta + "/1/audio")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await externo.GetAsync(Ruta + "/1/audio")).StatusCode);
+        foreach (var id in new[] { "2", "999", "otro.wav" })
+            Assert.Equal(HttpStatusCode.NotFound, (await operador.GetAsync($"{Ruta}/{id}/audio")).StatusCode);
+    }
+
     public void Dispose() => carpeta.Delete(recursive: true);
 }

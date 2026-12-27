@@ -93,3 +93,9 @@ GET /api/grabaciones requiere un operador o administrador autenticado. En Develo
 Cada consulta devuelve hasta 15 WAV distintos por ID, ordenados por la fecha del nombre en orden descendente. Se espera el patrón [etiqueta]_interno-telefono_yyyyMMddHHmmss(id).wav, con etiqueta opcional dentro de los corchetes. La fecha se devuelve sin conversión de zona horaria. La duración se calcula desde la cabecera del archivo. No se ejecuta Whisper.
 
 Una carpeta vacía devuelve una lista vacía. Si falta el directorio o no se puede acceder a él, la API devuelve 503. Para simular una llamada nueva, copiar el archivo con una extensión temporal, renombrarlo con el formato indicado y un ID nuevo y volver a consultar el listado.
+
+### Reproducción de grabaciones
+
+Con una sesión de operador o administrador, obtener un ID desde GET /api/grabaciones y usar GET /api/grabaciones/{id}/audio con la misma autorización Bearer. Swagger permite solicitar el WAV desde Try it out. Si ofrece un enlace de descarga, abrir el archivo en un reproductor local. El límite de 15 se aplica al listado, por lo que una llamada que salga de la lista puede seguir reproduciéndose si su archivo permanece disponible.
+
+El servidor transmite audio/wav sin ejecutar Whisper. Una solicitud con Range (por ejemplo, bytes=0-43) devuelve 206 y Content-Range. Un rango fuera del archivo devuelve 416. El cliente debe enviar la autorización también en las solicitudes parciales.

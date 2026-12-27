@@ -124,7 +124,38 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    // El reproductor nativo de Swagger vuelve a pedir la URL sin el encabezado Bearer.
+    app.UseSwaggerUI(o => o.UseResponseInterceptor("""
+        (response) => {
+            const audio = response.data ?? response.text;
+            if (response.status !== 200 || !(audio instanceof Blob) ||
+                !/^audio\/wav/i.test(response.headers["content-type"] ?? "")) return response;
+
+            const url = new URL(response.url, location.href);
+            if (url.origin !== location.origin || !/^\/api\/grabaciones\/[^/]+\/audio$/.test(url.pathname))
+                return response;
+
+            const observer = new MutationObserver(() => {
+                const source = Array.from(document.querySelectorAll("audio source"))
+                    .find(item => item.src === url.href);
+                if (!source) return;
+                observer.disconnect();
+                clearTimeout(timeout);
+                const player = source.parentElement;
+                const local = URL.createObjectURL(audio);
+                player.src = local;
+                const cleanup = new MutationObserver(() => {
+                    if (player.isConnected && player.src === local) return;
+                    URL.revokeObjectURL(local);
+                    cleanup.disconnect();
+                });
+                cleanup.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+            const timeout = setTimeout(() => observer.disconnect(), 5000);
+            return response;
+        }
+        """));
 }
 await app.Services.PrepararBaseAsync(
     configuracion["UsuariosIniciales:Contrasena"],

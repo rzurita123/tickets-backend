@@ -12,6 +12,34 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
 
     public Task<IReadOnlyList<Grabacion>> ObtenerUltimasAsync(int cantidad, CancellationToken cancelacion)
     {
+        var resultado = new List<Grabacion>();
+        var vistos = new HashSet<string>();
+        foreach (var (archivo, datos) in Candidatos(null, cancelacion))
+        {
+            cancelacion.ThrowIfCancellationRequested();
+            if (resultado.Count >= cantidad) break;
+            if (vistos.Contains(datos.Id)) continue;
+            using var flujo = AbrirValido(archivo, out var duracion);
+            if (flujo is null) continue;
+            vistos.Add(datos.Id);
+            resultado.Add(datos with { DuracionSegundos = duracion });
+        }
+        return Task.FromResult<IReadOnlyList<Grabacion>>(resultado);
+    }
+
+    public Task<Stream?> AbrirAudioAsync(string id, CancellationToken cancelacion)
+    {
+        foreach (var (archivo, _) in Candidatos(id, cancelacion))
+        {
+            cancelacion.ThrowIfCancellationRequested();
+            var flujo = AbrirValido(archivo, out _);
+            if (flujo != null) return Task.FromResult<Stream?>(flujo);
+        }
+        return Task.FromResult<Stream?>(null);
+    }
+
+    private IEnumerable<(FileInfo Archivo, Grabacion Datos)> Candidatos(string? id, CancellationToken cancelacion)
+    {
         if (string.IsNullOrWhiteSpace(directorio))
             throw new DirectoryNotFoundException("No se configuró el directorio de grabaciones.");
 
@@ -26,24 +54,12 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
         {
             cancelacion.ThrowIfCancellationRequested();
             var datos = Interpretar(archivo.Name);
-            if (datos != null) candidatos.Add((archivo, datos));
+            if (datos != null && (id == null || datos.Id == id)) candidatos.Add((archivo, datos));
         }
 
-        var resultado = new List<Grabacion>();
-        var vistos = new HashSet<string>();
-        foreach (var (archivo, datos) in candidatos.OrderByDescending(x => x.Datos.FechaHora)
+        return candidatos.OrderByDescending(x => x.Datos.FechaHora)
             .ThenByDescending(x => x.Datos.Id.Length).ThenByDescending(x => x.Datos.Id, StringComparer.Ordinal)
-            .ThenBy(x => x.Archivo.Name, StringComparer.Ordinal))
-        {
-            cancelacion.ThrowIfCancellationRequested();
-            if (resultado.Count >= cantidad) break;
-            if (vistos.Contains(datos.Id)) continue;
-            var duracion = LeerDuracion(archivo);
-            if (duracion is null) continue;
-            vistos.Add(datos.Id);
-            resultado.Add(datos with { DuracionSegundos = duracion.Value });
-        }
-        return Task.FromResult<IReadOnlyList<Grabacion>>(resultado);
+            .ThenBy(x => x.Archivo.Name, StringComparer.Ordinal);
     }
 
     private static Grabacion? Interpretar(string nombre)
@@ -57,11 +73,13 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
             m.Groups["telefono"].Value, etiqueta.Length == 0 ? null : etiqueta, 0);
     }
 
-    private static double? LeerDuracion(FileInfo archivo)
+    private static Stream? AbrirValido(FileInfo archivo, out double duracion)
     {
+        duracion = 0;
+        FileStream? flujo = null;
         try
         {
-            using var flujo = archivo.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
+            flujo = archivo.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
             using var cabecera = new BinaryReader(flujo, System.Text.Encoding.ASCII, leaveOpen: true);
             if (flujo.Length < 44) return null;
             flujo.Position = 4;
@@ -69,13 +87,21 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
             flujo.Position = 0;
             using var wav = new WaveFileReader(flujo);
             if (wav.Length == 0 || wav.WaveFormat.AverageBytesPerSecond <= 0) return null;
-            return wav.TotalTime.TotalSeconds;
+            duracion = wav.TotalTime.TotalSeconds;
+            flujo.Position = 0;
+            var resultado = flujo;
+            flujo = null;
+            return resultado;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException
             or ArgumentException or OverflowException or UnauthorizedAccessException)
         {
             // Una copia en curso o una cabecera inválida no debe interrumpir el listado.
             return null;
+        }
+        finally
+        {
+            flujo?.Dispose();
         }
     }
 }
