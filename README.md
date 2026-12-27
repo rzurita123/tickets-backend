@@ -92,7 +92,11 @@ GET /api/grabaciones requiere un operador o administrador autenticado. En Develo
 
 Cada consulta devuelve hasta 15 WAV distintos por ID, ordenados por la fecha del nombre en orden descendente. Se espera el patrón [etiqueta]_interno-telefono_yyyyMMddHHmmss(id).wav, con etiqueta opcional dentro de los corchetes. La fecha se devuelve sin conversión de zona horaria. La duración se calcula desde la cabecera del archivo. No se ejecuta Whisper.
 
-Una carpeta vacía devuelve una lista vacía. Si falta el directorio o no se puede acceder a él, la API devuelve 503. Para simular una llamada nueva, copiar el archivo con una extensión temporal, renombrarlo con el formato indicado y un ID nuevo y volver a consultar el listado.
+La migración MetadatosGrabaciones crea dbo.Grabaciones. Al iniciar y cada 15 segundos, el sincronizador lee las cabeceras del origen, inserta las altas y actualiza los cambios. Grabaciones__IntervaloSegundos ajusta la frecuencia. ActualizadaUtc corresponde a la última modificación registrada. El listado consulta SQL Server y asocia las transcripciones por Origen y GrabacionId. No se copian los WAV.
+
+El historial se conserva aunque desaparezca un archivo. Para escuchar o generar texto nuevo se requiere el audio disponible. Si la sincronización falla, el listado conserva los datos y envía X-Grabaciones-Desactualizadas con valor true. Si tampoco hay historial, devuelve 503.
+
+Para simular una llamada nueva, copiar un WAV con extensión temporal y renombrarlo con el formato indicado, una fecha reciente y un ID nuevo. Tras guardar cambios, el hub /hubs/tickets envía grabacionesCambiaron sin datos a operadores y administradores. El cliente debe volver a consultar el listado al recibir el aviso y al reconectarse.
 
 ### Reproducción de grabaciones
 

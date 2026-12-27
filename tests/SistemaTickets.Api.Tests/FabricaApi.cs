@@ -15,6 +15,7 @@ public class FabricaApi : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Grabaciones:Sincronizar", "false");
         _conexion.Open();
         builder.ConfigureServices(servicios =>
         {

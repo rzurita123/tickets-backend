@@ -6,7 +6,7 @@ public sealed record Grabacion(string Id, DateTime FechaHora, string Interno, st
 public interface IProveedorGrabaciones
 {
     string Origen { get; }
-    Task<IReadOnlyList<Grabacion>> ObtenerUltimasAsync(int cantidad, CancellationToken cancelacion);
+    Task<IReadOnlyList<Grabacion>> ObtenerMetadatosAsync(CancellationToken cancelacion);
     // El consumidor debe cerrar el flujo recibido.
     Task<Stream?> AbrirAudioAsync(string id, CancellationToken cancelacion);
 }

@@ -11,6 +11,7 @@ namespace SistemaTickets.Infrastructure.Persistencia;
 
 public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbContext(opciones)
 {
+    public DbSet<GrabacionRegistrada> Grabaciones => Set<GrabacionRegistrada>();
     public DbSet<TranscripcionGuardada> Transcripciones => Set<TranscripcionGuardada>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Departamento> Departamentos => Set<Departamento>();
@@ -32,6 +33,17 @@ public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbCon
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
+        modelo.Entity<GrabacionRegistrada>(e =>
+        {
+            e.ToTable("Grabaciones");
+            e.HasKey(x => new { x.Origen, x.GrabacionId });
+            e.Property(x => x.Origen).HasMaxLength(50);
+            e.Property(x => x.GrabacionId).HasMaxLength(200);
+            // El nombre del WAV contiene la hora de origen, sin zona horaria.
+            e.Property(x => x.FechaHora).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified));
+            e.HasIndex(x => new { x.Origen, x.FechaHora });
+        });
+
         modelo.Entity<TranscripcionGuardada>(e =>
         {
             e.ToTable("Transcripciones");

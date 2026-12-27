@@ -1,3 +1,4 @@
+using SistemaTickets.Api.Configuracion;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaTickets.Api.Seguridad;
@@ -8,7 +9,8 @@ namespace SistemaTickets.Api.Controllers;
 [ApiController]
 [Route("api/grabaciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
-public class GrabacionesController(IProveedorGrabaciones proveedor, ServicioGrabaciones servicio) : ControllerBase
+public class GrabacionesController(IProveedorGrabaciones proveedor, ServicioGrabaciones servicio,
+    SincronizadorGrabaciones sincronizador) : ControllerBase
 {
     [HttpGet("{id}/audio")]
     [ResponseCache(NoStore = true)]
@@ -41,13 +43,13 @@ public class GrabacionesController(IProveedorGrabaciones proveedor, ServicioGrab
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<IReadOnlyList<Grabacion>>> Listar(CancellationToken cancelacion)
     {
-        try
+        var lista = await servicio.ListarAsync(cancelacion);
+        if (!sincronizador.Disponible)
         {
-            return Ok(await servicio.ListarAsync(cancelacion));
+            if (lista.Count == 0)
+                return Problem(statusCode: 503, title: "No se pudo acceder al origen de grabaciones.");
+            Response.Headers["X-Grabaciones-Desactualizadas"] = "true";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return Problem(statusCode: 503, title: "No se pudo acceder al origen de grabaciones.");
-        }
+        return Ok(lista);
     }
 }

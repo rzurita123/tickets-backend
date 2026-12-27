@@ -214,6 +214,43 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                     b.ToTable("TiposProblema", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaTickets.Domain.Grabaciones.GrabacionRegistrada", b =>
+                {
+                    b.Property<string>("Origen")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("GrabacionId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ActualizadaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("DuracionSegundos")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Etiqueta")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Interno")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Origen", "GrabacionId");
+
+                    b.HasIndex("Origen", "FechaHora");
+
+                    b.ToTable("Grabaciones", (string)null);
+                });
+
             modelBuilder.Entity("SistemaTickets.Domain.Grabaciones.TranscripcionGuardada", b =>
                 {
                     b.Property<string>("Origen")

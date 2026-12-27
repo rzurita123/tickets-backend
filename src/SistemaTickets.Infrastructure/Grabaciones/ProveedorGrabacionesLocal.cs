@@ -12,14 +12,14 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
     [GeneratedRegex(@"^\[(?<etiqueta>.*)\]_(?<interno>[0-9]+)-(?<telefono>[0-9]+)_(?<fecha>[0-9]{14})\((?<id>[0-9]+)\)$")]
     private static partial Regex Patron();
 
-    public Task<IReadOnlyList<Grabacion>> ObtenerUltimasAsync(int cantidad, CancellationToken cancelacion)
+    public Task<IReadOnlyList<Grabacion>> ObtenerMetadatosAsync(CancellationToken cancelacion)
     {
         var resultado = new List<Grabacion>();
         var vistos = new HashSet<string>();
         foreach (var (archivo, datos) in Candidatos(null, cancelacion))
         {
             cancelacion.ThrowIfCancellationRequested();
-            if (resultado.Count >= cantidad) break;
+
             if (vistos.Contains(datos.Id)) continue;
             using var flujo = AbrirValido(archivo, out var duracion);
             if (flujo is null) continue;
@@ -56,7 +56,7 @@ public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IPro
         {
             cancelacion.ThrowIfCancellationRequested();
             var datos = Interpretar(archivo.Name);
-            if (datos != null && (id == null || datos.Id == id)) candidatos.Add((archivo, datos));
+            if (datos != null && datos.Id.Length <= 200 && (id == null || datos.Id == id)) candidatos.Add((archivo, datos));
         }
 
         return candidatos.OrderByDescending(x => x.Datos.FechaHora)

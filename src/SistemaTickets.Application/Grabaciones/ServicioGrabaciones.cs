@@ -11,15 +11,10 @@ public sealed class TurnoTranscripcion : IDisposable
 }
 
 public sealed class ServicioGrabaciones(IProveedorGrabaciones proveedor, IRepositorioTranscripciones repositorio,
-    IServicioTranscripcion motor, TurnoTranscripcion turno, TimeProvider reloj)
+    IRepositorioGrabaciones catalogo, IServicioTranscripcion motor, TurnoTranscripcion turno, TimeProvider reloj)
 {
-    public async Task<IReadOnlyList<Grabacion>> ListarAsync(CancellationToken ct)
-    {
-        var lista = await proveedor.ObtenerUltimasAsync(15, ct);
-        if (lista.Count == 0) return lista;
-        var ids = await repositorio.IdsGuardadosAsync(proveedor.Origen, lista.Select(g => g.Id).ToArray(), ct);
-        return lista.Select(g => g with { TieneTranscripcion = ids.Contains(g.Id) }).ToArray();
-    }
+    public Task<IReadOnlyList<Grabacion>> ListarAsync(CancellationToken ct) =>
+        catalogo.UltimasAsync(proveedor.Origen, 15, ct);
 
     public Task<TranscripcionGuardada?> ConsultarAsync(string id, CancellationToken ct) =>
         repositorio.BuscarAsync(proveedor.Origen, id, ct);

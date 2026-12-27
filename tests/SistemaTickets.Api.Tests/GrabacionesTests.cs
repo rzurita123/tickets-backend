@@ -1,3 +1,9 @@
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
+using SistemaTickets.Api.TiempoReal;
+using SistemaTickets.Infrastructure.Persistencia;
+using System.Net.Http.Json;
+using SistemaTickets.Api.Configuracion;
 using SistemaTickets.Application.Transcripciones;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +25,7 @@ public class GrabacionesTests : IDisposable
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
+            builder.UseSetting("Grabaciones:Sincronizar", "true");
             if (motor != null) builder.ConfigureServices(s => s.AddSingleton(motor));
             builder.ConfigureServices(s => s.AddSingleton<IProveedorGrabaciones>(new ProveedorGrabacionesLocal(ruta)));
         }
@@ -40,6 +47,7 @@ public class GrabacionesTests : IDisposable
         for (int i = 16; i >= 1; i--) Crear(i);
         File.WriteAllBytes(Path.Combine(carpeta.FullName, "[]_3050-123_20261222130000(18).wav"), [1]);
         File.WriteAllBytes(Path.Combine(carpeta.FullName, "otro.wav"), [1]);
+        await fabrica.Services.GetRequiredService<SincronizadorGrabaciones>().EjecutarCicloAsync(default);
         var lista = await cliente.GetAsync(Ruta).Ok<Grabacion[]>();
         Assert.Equal(15, lista.Length);
         Assert.Equal("16", lista[0].Id);
@@ -49,6 +57,7 @@ public class GrabacionesTests : IDisposable
         Assert.Equal("3050", lista[0].Interno);
         Assert.Equal(1, lista[0].DuracionSegundos);
         Crear(17);
+        await fabrica.Services.GetRequiredService<SincronizadorGrabaciones>().EjecutarCicloAsync(default);
         var nueva = await cliente.GetAsync(Ruta).Ok<Grabacion[]>();
         Assert.Equal(15, nueva.Length);
         Assert.Equal("17", nueva[0].Id);
@@ -203,6 +212,50 @@ public class GrabacionesTests : IDisposable
         Assert.Equal("SmallQ5", resultado.Modelo);
         Assert.False(resultado.Reutilizada);
         Assert.Equal(2, motor.Invocaciones);
+    }
+
+    [Fact]
+    public async Task ConservaHistorialSinDuplicadosSiCaeElProveedor()
+    {
+        var ruta = Directory.CreateDirectory(Path.Combine(carpeta.FullName, "origen"));
+        for (int i = 1; i <= 17; i++) Crear(i);
+        foreach (var archivo in carpeta.GetFiles()) archivo.CopyTo(Path.Combine(ruta.FullName, archivo.Name));
+        using var fabrica = new FabricaLocal(ruta.FullName);
+        using var cliente = await fabrica.ClienteConSesion("vpereira");
+        var sincronizador = fabrica.Services.GetRequiredService<SincronizadorGrabaciones>();
+        await sincronizador.EjecutarCicloAsync(default);
+        using var ambito = fabrica.Services.CreateScope();
+        var db = ambito.ServiceProvider.GetRequiredService<ContextoTickets>();
+        Assert.Equal(17, db.Grabaciones.Count());
+        var antes = await cliente.GetAsync(Ruta).Ok<Grabacion[]>();
+        Assert.Equal(15, antes.Length);
+        Assert.Equal(DateTimeKind.Unspecified, antes[0].FechaHora.Kind);
+        ruta.MoveTo(Path.Combine(carpeta.FullName, "fuera-de-linea"));
+        await sincronizador.EjecutarCicloAsync(default);
+        using var respuesta = await cliente.GetAsync(Ruta);
+        Assert.True(respuesta.Headers.Contains("X-Grabaciones-Desactualizadas"));
+        Assert.Equal(antes, await respuesta.Content.ReadFromJsonAsync<Grabacion[]>());
+    }
+
+    [Fact]
+    public async Task AvisaAlOperadorCuandoApareceUnaGrabacion()
+    {
+        using var fabrica = new FabricaLocal(carpeta.FullName);
+        using var cliente = await fabrica.ClienteConSesion("vpereira");
+        await using var conexion = new HubConnectionBuilder()
+            .WithUrl(new Uri(fabrica.Server.BaseAddress, TicketsHub.Ruta), o =>
+            {
+                o.HttpMessageHandlerFactory = _ => fabrica.Server.CreateHandler();
+                o.Transports = HttpTransportType.LongPolling;
+                o.AccessTokenProvider = () => Task.FromResult(cliente.DefaultRequestHeaders.Authorization?.Parameter);
+            }).Build();
+        var aviso = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        conexion.On(TicketsHub.GrabacionesCambiaron, () => { aviso.TrySetResult(); });
+        await conexion.StartAsync();
+        Crear(1);
+        await fabrica.Services.GetRequiredService<SincronizadorGrabaciones>().EjecutarCicloAsync(default);
+        await aviso.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("1", Assert.Single(await cliente.GetAsync(Ruta).Ok<Grabacion[]>()).Id);
     }
 
     public void Dispose() => carpeta.Delete(recursive: true);
