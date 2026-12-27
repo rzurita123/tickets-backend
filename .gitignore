@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Modelos locales de Whisper
+medium-q5_0.bin
+small-q5_1.bin

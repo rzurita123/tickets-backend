@@ -56,3 +56,23 @@ Cloná `tickets-frontend` y `tickets-backend` en la misma carpeta. Con el perfil
 `http` de `SistemaTickets.Api`, la interfaz se abre en `http://localhost:5277/`
 y se sirve directamente desde `tickets-frontend`. Esto aplica solo en
 desarrollo: los despliegues no incluyen el frontend, que se publica aparte.
+
+## Transcripción local con Whisper.net
+
+El backend registra IServicioTranscripcion como singleton. Al invocar TranscribirAsync con un Stream WAV legible y posicionable, el servicio lee desde el inicio y deja el flujo abierto. Admite PCM mono de 16 bits a 8 o 16 kHz. Convierte en memoria a 16 kHz y devuelve texto en español, modelo, duración y tiempo de procesamiento. No guarda el audio ni la transcripción.
+
+En Development se usa la carpeta whisper-local junto al repositorio. Para otro entorno, colocar medium-q5_0.bin y small-q5_1.bin en Modelos bajo la raíz de la API o definir Whisper__DirectorioModelos con una ruta absoluta. Los archivos son los modelos GGML multilingües de whisper.cpp. Si tienen prefijo ggml-, quitarlo. No se descargan al iniciar la API.
+
+MediumQ5 es el valor predeterminado. Para usar SmallQ5, pasar ModeloTranscripcion.SmallQ5 al servicio o configurar Whisper__ModeloPredeterminado=SmallQ5. El cambio es explícito. Se libera el modelo anterior antes de cargar el nuevo. Se procesa un audio por vez por proceso, con tres hilos por defecto. El tiempo límite de 600 segundos comienza al obtener el turno y usa cancelación cooperativa. La duración máxima de audio es de 30 minutos. Ambos límites son configurables en la sección Whisper.
+
+### Prueba con una grabación
+
+Desde tickets-backend en PowerShell, indicar un WAV de voz y la carpeta de modelos. Sin estas variables se omite la prueba de inferencia en la suite habitual.
+
+~~~powershell
+$env:WHISPER_MODELOS = (Resolve-Path ../whisper-local).Path
+$env:WHISPER_WAV = 'C:\ruta\llamada.wav'
+dotnet test tests/SistemaTickets.Api.Tests --filter FullyQualifiedName~WhisperTests --logger "console;verbosity=detailed"
+~~~
+
+La prueba ejecuta ambos modelos e informa tiempos y cantidad de caracteres sin imprimir la conversación. No evalúa la precisión del texto.

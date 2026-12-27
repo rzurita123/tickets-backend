@@ -51,6 +51,7 @@ builder.Services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
 builder.Services.AddPersistencia(cadenaConexion);
 builder.Services.AddSingleton<IGeneradorToken, GeneradorTokenJwt>();
 builder.Services.AddAplicacion(configuracion);
+builder.Services.AddWhisper(configuracion, builder.Environment.ContentRootPath);
 builder.Services.AddCorreo(configuracion);
 builder.Services.AddUsuarioActual();
 builder.Services.AddExceptionHandler<ManejadorExcepciones>();
