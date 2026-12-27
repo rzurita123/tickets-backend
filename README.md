@@ -99,3 +99,9 @@ Una carpeta vacía devuelve una lista vacía. Si falta el directorio o no se pue
 Con una sesión de operador o administrador, obtener un ID desde GET /api/grabaciones y usar GET /api/grabaciones/{id}/audio con la misma autorización Bearer. Swagger permite solicitar el WAV desde Try it out. Si ofrece un enlace de descarga, abrir el archivo en un reproductor local. El límite de 15 se aplica al listado, por lo que una llamada que salga de la lista puede seguir reproduciéndose si su archivo permanece disponible.
 
 El servidor transmite audio/wav sin ejecutar Whisper. Una solicitud con Range (por ejemplo, bytes=0-43) devuelve 206 y Content-Range. Un rango fuera del archivo devuelve 416. El cliente debe enviar la autorización también en las solicitudes parciales.
+
+### Transcribir una grabación por ID
+
+Desde Swagger, iniciar sesión como operador o administrador y autorizar con el token. Obtener el ID con GET /api/grabaciones. En Transcripciones, ejecutar POST /api/grabaciones/{id}/transcribir sin cuerpo. El parámetro de consulta modelo es opcional. Si se omite, se usa el modelo configurado (MediumQ5 por defecto). Para usar el alternativo, enviar ?modelo=SmallQ5.
+
+La respuesta incluye texto, modelo, idioma, duracionAudioSegundos y tiempoProcesamientoSegundos. Cada solicitud espera a Whisper y vuelve a procesar el audio. Todavía no se guarda el texto. Listar o reproducir una llamada no inicia su transcripción.

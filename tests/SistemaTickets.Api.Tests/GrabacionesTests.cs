@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using NAudio.Wave;
+using SistemaTickets.Api.Controllers;
 using SistemaTickets.Application.Grabaciones;
 using SistemaTickets.Infrastructure.Grabaciones;
 
@@ -100,6 +101,39 @@ public class GrabacionesTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await externo.GetAsync(Ruta + "/1/audio")).StatusCode);
         foreach (var id in new[] { "2", "999", "otro.wav" })
             Assert.Equal(HttpStatusCode.NotFound, (await operador.GetAsync($"{Ruta}/{id}/audio")).StatusCode);
+    }
+
+    [Fact]
+    public async Task TranscripcionRequierePermisosGrabacionYModeloValido()
+    {
+        Crear(1);
+        using var fabrica = new FabricaLocal(carpeta.FullName);
+        using var anonimo = fabrica.CreateClient();
+        using var externo = await fabrica.ClienteConSesion("mtechera");
+        using var operador = await fabrica.ClienteConSesion("vpereira");
+        const string ruta = Ruta + "/1/transcribir";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.PostAsync(ruta, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await externo.PostAsync(ruta, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await operador.PostAsync(Ruta + "/99/transcribir", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await operador.PostAsync(ruta + "?modelo=otro", null)).StatusCode);
+    }
+
+    [WhisperTests.PruebaLocal]
+    public async Task TranscribeLaGrabacionSeleccionadaSinSubirArchivo()
+    {
+        File.Copy(Environment.GetEnvironmentVariable("WHISPER_WAV")!,
+            Path.Combine(carpeta.FullName, "[]_3050-123_20261222213222(1131).wav"));
+        using var fabrica = new FabricaLocal(carpeta.FullName);
+        using var operador = await fabrica.ClienteConSesion("vpereira");
+        var llamada = Assert.Single(await operador.GetAsync(Ruta).Ok<Grabacion[]>());
+        foreach (var consulta in new[] { "", "?modelo=SmallQ5" })
+        {
+            var resultado = await operador.PostAsync($"{Ruta}/{llamada.Id}/transcribir{consulta}", null)
+                .Ok<ResultadoPrueba>();
+            Assert.Equal(consulta == "" ? "MediumQ5" : "SmallQ5", resultado.Modelo);
+            Assert.Equal(llamada.DuracionSegundos, resultado.DuracionAudioSegundos, 2);
+            Assert.False(string.IsNullOrWhiteSpace(resultado.Texto));
+        }
     }
 
     public void Dispose() => carpeta.Delete(recursive: true);

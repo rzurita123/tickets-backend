@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaTickets.Api.Seguridad;
+using SistemaTickets.Application.Grabaciones;
 using SistemaTickets.Application.Transcripciones;
 
 namespace SistemaTickets.Api.Controllers;
@@ -11,8 +12,38 @@ public record ResultadoPrueba(string Modelo, string Idioma, double DuracionAudio
 [ApiController]
 [Route("api/transcripciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
-public class TranscripcionesController(IServicioTranscripcion servicio, IWebHostEnvironment entorno) : ControllerBase
+public class TranscripcionesController(IServicioTranscripcion servicio, IWebHostEnvironment entorno,
+    IProveedorGrabaciones grabaciones) : ControllerBase
 {
+    [HttpPost("~/api/grabaciones/{id}/transcribir")]
+    [ResponseCache(NoStore = true)]
+    [ProducesResponseType<ResultadoPrueba>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status504GatewayTimeout)]
+    public async Task<ActionResult<ResultadoPrueba>> TranscribirGrabacion(string id,
+        [FromQuery] string? modelo, CancellationToken cancelacion)
+    {
+        Stream? audio;
+        try
+        {
+            audio = await grabaciones.AbrirAudioAsync(id, cancelacion);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Problem(statusCode: 503, title: "No se pudo acceder al origen de grabaciones.");
+        }
+
+        if (audio is null) return NotFound();
+        await using (audio)
+        {
+            return await Transcribir(audio, modelo, cancelacion);
+        }
+    }
+
     [HttpPost("probar")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(64 * 1024 * 1024)]
@@ -24,6 +55,13 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
         if (audio.Length == 0 || !audio.FileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
             return BadRequest("Seleccioná un archivo WAV con audio.");
 
+        using var flujo = audio.OpenReadStream();
+        return await Transcribir(flujo, modelo, cancelacion);
+    }
+
+    private async Task<ActionResult<ResultadoPrueba>> Transcribir(Stream flujo, string? modelo,
+        CancellationToken cancelacion)
+    {
         ModeloTranscripcion? elegido = null;
         if (!string.IsNullOrWhiteSpace(modelo))
         {
@@ -33,7 +71,6 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
             elegido = valor;
         }
 
-        using var flujo = audio.OpenReadStream();
         try
         {
             var resultado = await servicio.TranscribirAsync(flujo, elegido, cancelacion);
