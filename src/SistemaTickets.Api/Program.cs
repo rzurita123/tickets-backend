@@ -37,7 +37,19 @@ var cadenaConexion = configuracion.GetConnectionString("Tickets")
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+    });
+    o.AddSecurityRequirement(documento => new Microsoft.OpenApi.OpenApiSecurityRequirement
+    {
+        [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", documento)] = [],
+    });
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<OpcionesJwt>(o =>
 {

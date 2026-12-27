@@ -7,13 +7,25 @@ internal static class AudioWhisper
 {
     public const int Frecuencia = 16000;
 
+    private static WaveFileReader Abrir(Stream wav)
+    {
+        try
+        {
+            return new WaveFileReader(wav);
+        }
+        catch (Exception ex) when (ex is FormatException or EndOfStreamException or ArgumentException or OverflowException)
+        {
+            throw new InvalidDataException("Cabecera WAV inválida.", ex);
+        }
+    }
+
     public static float[] Leer(Stream wav, int maximoMinutos, CancellationToken token)
     {
         if (!wav.CanRead || !wav.CanSeek)
             throw new ArgumentException("Se requiere un WAV legible con acceso aleatorio.", nameof(wav));
 
         wav.Position = 0;
-        using var lector = new WaveFileReader(wav);
+        using var lector = Abrir(wav);
         var formato = lector.WaveFormat;
         if (formato.Encoding != WaveFormatEncoding.Pcm || formato.BitsPerSample != 16 ||
             formato.Channels != 1 || formato.SampleRate is not (8000 or Frecuencia) ||

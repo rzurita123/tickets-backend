@@ -76,3 +76,12 @@ dotnet test tests/SistemaTickets.Api.Tests --filter FullyQualifiedName~WhisperTe
 ~~~
 
 La prueba ejecuta ambos modelos e informa tiempos y cantidad de caracteres sin imprimir la conversación. No evalúa la precisión del texto.
+
+### Probar la transcripción desde Swagger
+
+1. Ejecutar la API desde tickets-backend con la configuración local de desarrollo y abrir http://localhost:5277/swagger.
+2. En POST /api/auth/ingresar, iniciar sesión con un usuario de Ormen. Copiar el valor de token en Authorize, sin el prefijo Bearer.
+3. En POST /api/transcripciones/probar, pulsar Try it out y seleccionar el archivo WAV en audio. El parámetro de consulta modelo admite MediumQ5 o SmallQ5. Vacío usa el modelo configurado.
+4. Pulsar Execute. La respuesta incluye texto, modelo, idioma, duracionAudioSegundos y tiempoProcesamientoSegundos.
+
+La solicitud multipart admite hasta 64 MiB en total. La operación espera a que termine la transcripción y no persiste el resultado. Solo está habilitada en Development.

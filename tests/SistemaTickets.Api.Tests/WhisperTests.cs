@@ -69,7 +69,7 @@ public sealed class WhisperTests(ITestOutputHelper salida)
         }
     }
 
-    private sealed class PruebaLocalAttribute : FactAttribute
+    public sealed class PruebaLocalAttribute : FactAttribute
     {
         public PruebaLocalAttribute()
         {
