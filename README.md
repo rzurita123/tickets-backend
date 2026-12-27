@@ -85,3 +85,11 @@ La prueba ejecuta ambos modelos e informa tiempos y cantidad de caracteres sin i
 4. Pulsar Execute. La respuesta incluye texto, modelo, idioma, duracionAudioSegundos y tiempoProcesamientoSegundos.
 
 La solicitud multipart admite hasta 64 MiB en total. La operación espera a que termine la transcripción y no persiste el resultado. Solo está habilitada en Development.
+
+### Listado de grabaciones locales
+
+GET /api/grabaciones requiere un operador o administrador autenticado. En Development se consulta la carpeta recordings ubicada un nivel por encima de sistemaTickets. Para cambiarla, definir Grabaciones__Directorio con una ruta absoluta o relativa a la raíz del proyecto API.
+
+Cada consulta devuelve hasta 15 WAV distintos por ID, ordenados por la fecha del nombre en orden descendente. Se espera el patrón [etiqueta]_interno-telefono_yyyyMMddHHmmss(id).wav, con etiqueta opcional dentro de los corchetes. La fecha se devuelve sin conversión de zona horaria. La duración se calcula desde la cabecera del archivo. No se ejecuta Whisper.
+
+Una carpeta vacía devuelve una lista vacía. Si falta el directorio o no se puede acceder a él, la API devuelve 503. Para simular una llamada nueva, copiar el archivo con una extensión temporal, renombrarlo con el formato indicado y un ID nuevo y volver a consultar el listado.

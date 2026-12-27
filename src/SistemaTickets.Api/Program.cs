@@ -8,6 +8,8 @@ using SistemaTickets.Api.Configuracion;
 using SistemaTickets.Api.Middleware;
 using SistemaTickets.Api.Seguridad;
 using SistemaTickets.Api.TiempoReal;
+using SistemaTickets.Application.Grabaciones;
+using SistemaTickets.Infrastructure.Grabaciones;
 using SistemaTickets.Application.Catalogos;
 using SistemaTickets.Application.Tickets;
 using SistemaTickets.Application.Usuarios;
@@ -63,6 +65,10 @@ builder.Services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
 builder.Services.AddPersistencia(cadenaConexion);
 builder.Services.AddSingleton<IGeneradorToken, GeneradorTokenJwt>();
 builder.Services.AddAplicacion(configuracion);
+var directorioGrabaciones = configuracion["Grabaciones:Directorio"];
+builder.Services.AddSingleton<IProveedorGrabaciones>(new ProveedorGrabacionesLocal(
+    string.IsNullOrWhiteSpace(directorioGrabaciones) ? null :
+        Path.GetFullPath(directorioGrabaciones, builder.Environment.ContentRootPath)));
 builder.Services.AddWhisper(configuracion, builder.Environment.ContentRootPath);
 builder.Services.AddCorreo(configuracion);
 builder.Services.AddUsuarioActual();
