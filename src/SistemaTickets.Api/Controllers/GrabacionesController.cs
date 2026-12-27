@@ -8,7 +8,7 @@ namespace SistemaTickets.Api.Controllers;
 [ApiController]
 [Route("api/grabaciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
-public class GrabacionesController(IProveedorGrabaciones proveedor) : ControllerBase
+public class GrabacionesController(IProveedorGrabaciones proveedor, ServicioGrabaciones servicio) : ControllerBase
 {
     [HttpGet("{id}/audio")]
     [ResponseCache(NoStore = true)]
@@ -43,7 +43,7 @@ public class GrabacionesController(IProveedorGrabaciones proveedor) : Controller
     {
         try
         {
-            return Ok(await proveedor.ObtenerUltimasAsync(15, cancelacion));
+            return Ok(await servicio.ListarAsync(cancelacion));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

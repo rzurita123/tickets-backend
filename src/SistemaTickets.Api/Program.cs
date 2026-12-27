@@ -65,6 +65,9 @@ builder.Services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
 builder.Services.AddPersistencia(cadenaConexion);
 builder.Services.AddSingleton<IGeneradorToken, GeneradorTokenJwt>();
 builder.Services.AddAplicacion(configuracion);
+builder.Services.AddSingleton<TurnoTranscripcion>();
+builder.Services.AddScoped<ServicioGrabaciones>();
+builder.Services.AddScoped<IRepositorioTranscripciones, RepositorioTranscripciones>();
 var directorioGrabaciones = configuracion["Grabaciones:Directorio"];
 builder.Services.AddSingleton<IProveedorGrabaciones>(new ProveedorGrabacionesLocal(
     string.IsNullOrWhiteSpace(directorioGrabaciones) ? null :

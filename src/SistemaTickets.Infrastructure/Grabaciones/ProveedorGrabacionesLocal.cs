@@ -7,6 +7,8 @@ namespace SistemaTickets.Infrastructure.Grabaciones;
 
 public sealed partial class ProveedorGrabacionesLocal(string? directorio) : IProveedorGrabaciones
 {
+    public string Origen => "Local";
+
     [GeneratedRegex(@"^\[(?<etiqueta>.*)\]_(?<interno>[0-9]+)-(?<telefono>[0-9]+)_(?<fecha>[0-9]{14})\((?<id>[0-9]+)\)$")]
     private static partial Regex Patron();
 

@@ -7,14 +7,29 @@ using SistemaTickets.Application.Transcripciones;
 namespace SistemaTickets.Api.Controllers;
 
 public record ResultadoPrueba(string Modelo, string Idioma, double DuracionAudioSegundos,
-    double TiempoProcesamientoSegundos, string Texto);
+    double TiempoProcesamientoSegundos, string Texto, bool Reutilizada = false, DateTime? FechaUtc = null);
 
 [ApiController]
 [Route("api/transcripciones")]
 [Authorize(Policy = Politicas.EsOrmen)]
 public class TranscripcionesController(IServicioTranscripcion servicio, IWebHostEnvironment entorno,
-    IProveedorGrabaciones grabaciones) : ControllerBase
+    ServicioGrabaciones grabaciones, IUsuarioActual actual) : ControllerBase
 {
+    [HttpGet("~/api/grabaciones/{id}/transcripcion")]
+    [ResponseCache(NoStore = true)]
+    [ProducesResponseType<ResultadoPrueba>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ResultadoPrueba>> Consultar(string id, CancellationToken cancelacion)
+    {
+        var datos = await grabaciones.ConsultarAsync(id, cancelacion);
+        if (datos is null) return NotFound();
+        return Respuesta(datos, true);
+    }
+
+    private static ResultadoPrueba Respuesta(SistemaTickets.Domain.Grabaciones.TranscripcionGuardada datos, bool reutilizada) =>
+        new(datos.Modelo, datos.Idioma, datos.DuracionAudioSegundos, datos.TiempoProcesamientoSegundos,
+            datos.Texto, reutilizada, datos.FechaUtc);
+
     [HttpPost("~/api/grabaciones/{id}/transcribir")]
     [ResponseCache(NoStore = true)]
     [ProducesResponseType<ResultadoPrueba>(StatusCodes.Status200OK)]
@@ -27,21 +42,7 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
     public async Task<ActionResult<ResultadoPrueba>> TranscribirGrabacion(string id,
         [FromQuery] string? modelo, CancellationToken cancelacion)
     {
-        Stream? audio;
-        try
-        {
-            audio = await grabaciones.AbrirAudioAsync(id, cancelacion);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return Problem(statusCode: 503, title: "No se pudo acceder al origen de grabaciones.");
-        }
-
-        if (audio is null) return NotFound();
-        await using (audio)
-        {
-            return await Transcribir(audio, modelo, cancelacion);
-        }
+        return await Transcribir(null, modelo, cancelacion, id);
     }
 
     [HttpPost("probar")]
@@ -59,8 +60,8 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
         return await Transcribir(flujo, modelo, cancelacion);
     }
 
-    private async Task<ActionResult<ResultadoPrueba>> Transcribir(Stream flujo, string? modelo,
-        CancellationToken cancelacion)
+    private async Task<ActionResult<ResultadoPrueba>> Transcribir(Stream? flujo, string? modelo,
+        CancellationToken cancelacion, string? id = null)
     {
         ModeloTranscripcion? elegido = null;
         if (!string.IsNullOrWhiteSpace(modelo))
@@ -73,6 +74,14 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
 
         try
         {
+            if (id != null)
+            {
+                var usuario = await actual.ObtenerAsync(cancelacion);
+                var (datos, reutilizada) = await grabaciones.TranscribirAsync(id, usuario.Id, elegido, cancelacion);
+                if (datos is null) return NotFound();
+                return Respuesta(datos, reutilizada);
+            }
+            ArgumentNullException.ThrowIfNull(flujo);
             var resultado = await servicio.TranscribirAsync(flujo, elegido, cancelacion);
             return new ResultadoPrueba(resultado.Modelo.ToString(), "es", resultado.DuracionAudio.TotalSeconds,
                 resultado.TiempoProcesamiento.TotalSeconds, resultado.Texto);
@@ -84,6 +93,10 @@ public class TranscripcionesController(IServicioTranscripcion servicio, IWebHost
         catch (FileNotFoundException)
         {
             return Problem(statusCode: 503, title: "El modelo solicitado no está disponible.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Problem(statusCode: 503, title: "No se pudo acceder al origen de grabaciones.");
         }
         catch (TimeoutException)
         {

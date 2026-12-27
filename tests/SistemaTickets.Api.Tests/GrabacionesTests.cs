@@ -1,3 +1,4 @@
+using SistemaTickets.Application.Transcripciones;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,11 +14,12 @@ public class GrabacionesTests : IDisposable
     private readonly DirectoryInfo carpeta = Directory.CreateTempSubdirectory("tickets-audio-");
     private const string Ruta = "/api/grabaciones";
 
-    private sealed class FabricaLocal(string ruta) : FabricaApi
+    private sealed class FabricaLocal(string ruta, IServicioTranscripcion? motor = null) : FabricaApi
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
+            if (motor != null) builder.ConfigureServices(s => s.AddSingleton(motor));
             builder.ConfigureServices(s => s.AddSingleton<IProveedorGrabaciones>(new ProveedorGrabacionesLocal(ruta)));
         }
     }
@@ -130,10 +132,77 @@ public class GrabacionesTests : IDisposable
         {
             var resultado = await operador.PostAsync($"{Ruta}/{llamada.Id}/transcribir{consulta}", null)
                 .Ok<ResultadoPrueba>();
-            Assert.Equal(consulta == "" ? "MediumQ5" : "SmallQ5", resultado.Modelo);
+            Assert.Equal("MediumQ5", resultado.Modelo);
+            Assert.Equal(consulta != "", resultado.Reutilizada);
             Assert.Equal(llamada.DuracionSegundos, resultado.DuracionAudioSegundos, 2);
             Assert.False(string.IsNullOrWhiteSpace(resultado.Texto));
         }
+    }
+
+    private sealed class MotorPrueba : IServicioTranscripcion
+    {
+        public int Invocaciones;
+        public TaskCompletionSource Inicio { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continuar { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Fallar { get; set; }
+
+        public async Task<Transcripcion> TranscribirAsync(Stream wav, ModeloTranscripcion? modelo = null,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Invocaciones);
+            Inicio.TrySetResult();
+            await Continuar.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            if (Fallar) throw new TimeoutException();
+            return new Transcripcion("Texto compartido", modelo ?? ModeloTranscripcion.MediumQ5,
+                TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(500));
+        }
+    }
+
+    [Fact]
+    public async Task DosOperadoresCompartenUnaSolaTranscripcionInclusoSiLaPidenALaVez()
+    {
+        Crear(1);
+        var motor = new MotorPrueba();
+        using var fabrica = new FabricaLocal(carpeta.FullName, motor);
+        using var primero = await fabrica.ClienteConSesion("vpereira");
+        using var segundo = await fabrica.ClienteConSesion("nacosta");
+        using var externo = await fabrica.ClienteConSesion("mtechera");
+        const string post = Ruta + "/1/transcribir";
+        const string get = Ruta + "/1/transcripcion";
+        Assert.Equal(HttpStatusCode.NotFound, (await segundo.GetAsync(get)).StatusCode);
+        var solicitud = primero.PostAsync(post, null);
+        await motor.Inicio.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var otra = segundo.PostAsync(post + "?modelo=SmallQ5", null);
+        motor.Continuar.SetResult();
+        var original = await solicitud.Ok<ResultadoPrueba>();
+        var compartida = await otra.Ok<ResultadoPrueba>();
+        Assert.False(original.Reutilizada);
+        Assert.NotNull(original.FechaUtc);
+        Assert.Equal(original with { Reutilizada = true }, compartida);
+        Assert.True(Assert.Single(await segundo.GetAsync(Ruta).Ok<Grabacion[]>()).TieneTranscripcion);
+        Assert.Equal(HttpStatusCode.Forbidden, (await externo.GetAsync(get)).StatusCode);
+        carpeta.GetFiles().Single().Delete();
+        Assert.Equal(compartida, await segundo.GetAsync(get).Ok<ResultadoPrueba>());
+        Assert.Equal(compartida, await segundo.PostAsync(post, null).Ok<ResultadoPrueba>());
+        Assert.Equal(1, motor.Invocaciones);
+    }
+
+    [Fact]
+    public async Task UnFalloNoGuardaTextoNiImpideReintentar()
+    {
+        Crear(1);
+        var motor = new MotorPrueba { Fallar = true };
+        motor.Continuar.SetResult();
+        using var fabrica = new FabricaLocal(carpeta.FullName, motor);
+        using var cliente = await fabrica.ClienteConSesion("vpereira");
+        const string post = Ruta + "/1/transcribir?modelo=SmallQ5";
+        Assert.Equal(HttpStatusCode.GatewayTimeout, (await cliente.PostAsync(post, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(Ruta + "/1/transcripcion")).StatusCode);
+        motor.Fallar = false;
+        var resultado = await cliente.PostAsync(post, null).Ok<ResultadoPrueba>();
+        Assert.Equal("SmallQ5", resultado.Modelo);
+        Assert.False(resultado.Reutilizada);
+        Assert.Equal(2, motor.Invocaciones);
     }
 
     public void Dispose() => carpeta.Delete(recursive: true);

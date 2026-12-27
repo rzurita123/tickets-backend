@@ -104,4 +104,18 @@ El servidor transmite audio/wav sin ejecutar Whisper. Una solicitud con Range (p
 
 Desde Swagger, iniciar sesión como operador o administrador y autorizar con el token. Obtener el ID con GET /api/grabaciones. En Transcripciones, ejecutar POST /api/grabaciones/{id}/transcribir sin cuerpo. El parámetro de consulta modelo es opcional. Si se omite, se usa el modelo configurado (MediumQ5 por defecto). Para usar el alternativo, enviar ?modelo=SmallQ5.
 
-La respuesta incluye texto, modelo, idioma, duracionAudioSegundos y tiempoProcesamientoSegundos. Cada solicitud espera a Whisper y vuelve a procesar el audio. Todavía no se guarda el texto. Listar o reproducir una llamada no inicia su transcripción.
+La respuesta incluye texto, modelo, idioma, duracionAudioSegundos y tiempoProcesamientoSegundos. La primera solicitud espera a Whisper y guarda el resultado en SQL Server. Las siguientes reutilizan el texto guardado aunque se solicite otro modelo. Listar o reproducir una llamada no inicia su transcripción.
+
+### Persistencia compartida de transcripciones
+
+La migración TranscripcionesCompartidas crea dbo.Transcripciones. Al iniciar la API, PrepararBaseAsync aplica las migraciones pendientes de SQL Server. El endpoint de prueba con archivo adjunto sigue siendo independiente y no guarda resultados.
+
+La clave primaria combina Origen y GrabacionId. Local toma el ID entre paréntesis del nombre del archivo. Estos identificadores deben ser únicos y estables dentro del mismo origen. Evitar reutilizar un ID para otra llamada. Al incorporar 3CX, usar un origen distinto o migrar explícitamente las equivalencias verificadas.
+
+1. GET /api/grabaciones consulta los identificadores ya guardados en una sola consulta y completa tieneTranscripcion para cada elemento.
+2. GET /api/grabaciones/{id}/transcripcion consulta exclusivamente la base de datos. Devuelve 404 si aún no hay texto. Los operadores y administradores pueden consultarlo incluso si el WAV dejó de estar disponible.
+3. POST /api/grabaciones/{id}/transcribir primero busca el resultado por origen e ID. Si falta, espera el turno compartido y vuelve a consultar antes de abrir el WAV. Guarda el resultado con SaveChangesAsync antes de devolver reutilizada=false. Si ya existía, devuelve reutilizada=true y los datos originales, incluido el tiempo de procesamiento. Un error o texto vacío permite reintentar.
+
+SolicitadaPorId identifica al usuario que generó el resultado. No forma parte del filtro de lectura. FechaUtc corresponde al momento de generación. La tabla guarda texto y metadatos, sin contenido de audio. Borrar un WAV no borra el texto.
+
+El turno evita inferencias simultáneas duplicadas en una instancia de la API. No se mantiene una transacción SQL abierta durante la inferencia. Si hay varias réplicas, la clave primaria evita duplicar filas pero podrían ejecutarse inferencias redundantes. Para impedirlo entre réplicas se requiere coordinación distribuida.
