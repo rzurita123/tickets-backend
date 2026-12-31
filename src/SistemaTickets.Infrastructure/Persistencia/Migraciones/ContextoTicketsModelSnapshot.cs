@@ -214,6 +214,86 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                     b.ToTable("TiposProblema", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaTickets.Domain.Grabaciones.GrabacionRegistrada", b =>
+                {
+                    b.Property<string>("Origen")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("GrabacionId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ActualizadaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double>("DuracionSegundos")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Etiqueta")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Interno")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Origen", "GrabacionId");
+
+                    b.HasIndex("Origen", "FechaHora");
+
+                    b.ToTable("Grabaciones", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaTickets.Domain.Grabaciones.TranscripcionGuardada", b =>
+                {
+                    b.Property<string>("Origen")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("GrabacionId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<double>("DuracionAudioSegundos")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Idioma")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Modelo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SolicitadaPorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("TiempoProcesamientoSegundos")
+                        .HasColumnType("float");
+
+                    b.HasKey("Origen", "GrabacionId");
+
+                    b.HasIndex("SolicitadaPorId");
+
+                    b.ToTable("Transcripciones", (string)null);
+                });
+
             modelBuilder.Entity("SistemaTickets.Domain.Notificaciones.Notificacion", b =>
                 {
                     b.Property<int>("Id")
@@ -523,6 +603,7 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("int");
 
                     b.Property<string>("Estado")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -758,6 +839,15 @@ namespace SistemaTickets.Infrastructure.Persistencia.Migraciones
                     b.HasOne("SistemaTickets.Domain.Catalogos.Sistema", null)
                         .WithMany()
                         .HasForeignKey("SistemaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SistemaTickets.Domain.Grabaciones.TranscripcionGuardada", b =>
+                {
+                    b.HasOne("SistemaTickets.Domain.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("SolicitadaPorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

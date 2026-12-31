@@ -8,6 +8,16 @@ namespace SistemaTickets.Api.TiempoReal;
 [Authorize]
 public class TicketsHub : Hub
 {
+    public const string GrabacionesCambiaron = "grabacionesCambiaron";
+    public const string GrupoOrmen = "operadoresOrmen";
+
+    public override async Task OnConnectedAsync()
+    {
+        if (Context.User?.IsInRole("Operador") == true || Context.User?.IsInRole("Administrador") == true)
+            await Groups.AddToGroupAsync(Context.ConnectionId, GrupoOrmen);
+        await base.OnConnectedAsync();
+    }
+
     public const string Ruta = "/hubs/tickets";
     public const string TicketsCambiaron = "ticketsCambiaron";
     public const string SolucionesCambiaron = "solucionesCambiaron";

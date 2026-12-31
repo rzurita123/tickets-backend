@@ -8,6 +8,8 @@ using SistemaTickets.Api.Configuracion;
 using SistemaTickets.Api.Middleware;
 using SistemaTickets.Api.Seguridad;
 using SistemaTickets.Api.TiempoReal;
+using SistemaTickets.Application.Grabaciones;
+using SistemaTickets.Infrastructure.Grabaciones;
 using SistemaTickets.Application.Catalogos;
 using SistemaTickets.Application.Tickets;
 using SistemaTickets.Application.Usuarios;
@@ -37,7 +39,19 @@ var cadenaConexion = configuracion.GetConnectionString("Tickets")
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
+    {
+        Type = Microsoft.OpenApi.SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+    });
+    o.AddSecurityRequirement(documento => new Microsoft.OpenApi.OpenApiSecurityRequirement
+    {
+        [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", documento)] = [],
+    });
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<OpcionesJwt>(o =>
 {
@@ -51,6 +65,18 @@ builder.Services.AddSingleton<IHashContrasenas, HashContrasenasPbkdf2>();
 builder.Services.AddPersistencia(cadenaConexion);
 builder.Services.AddSingleton<IGeneradorToken, GeneradorTokenJwt>();
 builder.Services.AddAplicacion(configuracion);
+builder.Services.AddScoped<IRepositorioGrabaciones, RepositorioGrabaciones>();
+builder.Services.AddSingleton<SincronizadorGrabaciones>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SincronizadorGrabaciones>());
+builder.Services.AddSingleton<TurnoTranscripcion>();
+builder.Services.AddSingleton<IAvisosTranscripcion, AvisosTranscripcion>();
+builder.Services.AddScoped<ServicioGrabaciones>();
+builder.Services.AddScoped<IRepositorioTranscripciones, RepositorioTranscripciones>();
+var directorioGrabaciones = configuracion["Grabaciones:Directorio"];
+builder.Services.AddSingleton<IProveedorGrabaciones>(new ProveedorGrabacionesLocal(
+    string.IsNullOrWhiteSpace(directorioGrabaciones) ? null :
+        Path.GetFullPath(directorioGrabaciones, builder.Environment.ContentRootPath)));
+builder.Services.AddWhisper(configuracion, builder.Environment.ContentRootPath);
 builder.Services.AddCorreo(configuracion);
 builder.Services.AddUsuarioActual();
 builder.Services.AddExceptionHandler<ManejadorExcepciones>();
@@ -105,7 +131,38 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    // El reproductor nativo de Swagger vuelve a pedir la URL sin el encabezado Bearer.
+    app.UseSwaggerUI(o => o.UseResponseInterceptor("""
+        (response) => {
+            const audio = response.data ?? response.text;
+            if (response.status !== 200 || !(audio instanceof Blob) ||
+                !/^audio\/wav/i.test(response.headers["content-type"] ?? "")) return response;
+
+            const url = new URL(response.url, location.href);
+            if (url.origin !== location.origin || !/^\/api\/grabaciones\/[^/]+\/audio$/.test(url.pathname))
+                return response;
+
+            const observer = new MutationObserver(() => {
+                const source = Array.from(document.querySelectorAll("audio source"))
+                    .find(item => item.src === url.href);
+                if (!source) return;
+                observer.disconnect();
+                clearTimeout(timeout);
+                const player = source.parentElement;
+                const local = URL.createObjectURL(audio);
+                player.src = local;
+                const cleanup = new MutationObserver(() => {
+                    if (player.isConnected && player.src === local) return;
+                    URL.revokeObjectURL(local);
+                    cleanup.disconnect();
+                });
+                cleanup.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+            const timeout = setTimeout(() => observer.disconnect(), 5000);
+            return response;
+        }
+        """));
 }
 await app.Services.PrepararBaseAsync(
     configuracion["UsuariosIniciales:Contrasena"],

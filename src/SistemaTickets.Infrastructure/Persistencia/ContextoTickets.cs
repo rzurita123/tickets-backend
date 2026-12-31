@@ -1,3 +1,4 @@
+using SistemaTickets.Domain.Grabaciones;
 using Microsoft.EntityFrameworkCore;
 using SistemaTickets.Domain.Auditoria;
 using SistemaTickets.Domain.Catalogos;
@@ -10,6 +11,8 @@ namespace SistemaTickets.Infrastructure.Persistencia;
 
 public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbContext(opciones)
 {
+    public DbSet<GrabacionRegistrada> Grabaciones => Set<GrabacionRegistrada>();
+    public DbSet<TranscripcionGuardada> Transcripciones => Set<TranscripcionGuardada>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Departamento> Departamentos => Set<Departamento>();
     public DbSet<Localidad> Localidades => Set<Localidad>();
@@ -30,6 +33,28 @@ public class ContextoTickets(DbContextOptions<ContextoTickets> opciones) : DbCon
 
     protected override void OnModelCreating(ModelBuilder modelo)
     {
+        modelo.Entity<GrabacionRegistrada>(e =>
+        {
+            e.ToTable("Grabaciones");
+            e.HasKey(x => new { x.Origen, x.GrabacionId });
+            e.Property(x => x.Origen).HasMaxLength(50);
+            e.Property(x => x.GrabacionId).HasMaxLength(200);
+            // El nombre del WAV contiene la hora de origen, sin zona horaria.
+            e.Property(x => x.FechaHora).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified));
+            e.HasIndex(x => new { x.Origen, x.FechaHora });
+        });
+
+        modelo.Entity<TranscripcionGuardada>(e =>
+        {
+            e.ToTable("Transcripciones");
+            e.HasKey(x => new { x.Origen, x.GrabacionId });
+            e.Property(x => x.Origen).HasMaxLength(50);
+            e.Property(x => x.GrabacionId).HasMaxLength(200);
+            e.Property(x => x.Modelo).HasMaxLength(50);
+            e.Property(x => x.Idioma).HasMaxLength(10);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.SolicitadaPorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelo.Entity<Departamento>(e =>
         {
             e.ToTable("Departamentos");
