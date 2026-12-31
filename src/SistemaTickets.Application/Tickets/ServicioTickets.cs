@@ -37,7 +37,8 @@ public record OpcionesAlta(
     bool Privado,
     string? SolucionTexto,
     string? SolucionCatalogoId,
-    IReadOnlyList<ImagenNueva> SolucionImagenes);
+    IReadOnlyList<ImagenNueva> SolucionImagenes,
+    bool EnCurso = false);
 
 public record DatosCierre(
     string? Texto,
@@ -132,6 +133,11 @@ public class ServicioTickets(
             else
             {
                 ticket.Registrar(numero, opciones.Privado, desdeBorrador, usuario.Id, ahora);
+                // El operador que elige "En curso" toma el ticket al crearlo (RF4).
+                if (opciones.EnCurso && usuario.Rol == Rol.Operador)
+                {
+                    ticket.Asignar(usuario.Id, usuario.Id, ahora);
+                }
             }
         });
 

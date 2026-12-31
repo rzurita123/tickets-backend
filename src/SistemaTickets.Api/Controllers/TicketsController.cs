@@ -23,7 +23,7 @@ public class TicketsController(ServicioTickets tickets, MapeadorTickets mapeador
     public Task<ActionResult> Crear(SolicitudTicket s, CancellationToken cancelacion) =>
         Ticket(u => tickets.CrearAsync(
             u, Datos(s),
-            new OpcionesAlta(s.BorradorId, s.RegistroDirecto, s.Privado, s.SolucionTexto, s.SolucionCatalogoId, MapeadorTickets.Imagenes(s.SolucionAdjuntos)),
+            new OpcionesAlta(s.BorradorId, s.RegistroDirecto, s.Privado, s.SolucionTexto, s.SolucionCatalogoId, MapeadorTickets.Imagenes(s.SolucionAdjuntos), s.EnCurso),
             cancelacion)!, cancelacion);
 
     [HttpPost("borradores")]

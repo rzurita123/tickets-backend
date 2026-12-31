@@ -37,7 +37,7 @@ public record ImagenSolicitud(string? Id, string? Nombre, string? DataUrl);
 public record SolicitudTicket(
     string? Titulo, string? Descripcion, int? LocalidadId, string? Sistema, string? Subsistema, string? Criticidad,
     string? TipoProblema, List<ImagenSolicitud>? Adjuntos, int? BorradorId, bool RegistroDirecto, bool Privado,
-    string? SolucionTexto, string? SolucionCatalogoId, List<ImagenSolicitud>? SolucionAdjuntos);
+    string? SolucionTexto, string? SolucionCatalogoId, List<ImagenSolicitud>? SolucionAdjuntos, bool EnCurso = false);
 
 public record SolicitudComentario(string? Texto, bool Privado, List<ImagenSolicitud>? Adjuntos);
 
