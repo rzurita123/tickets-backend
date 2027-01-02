@@ -42,6 +42,28 @@ public class TicketsTests(FabricaApi factory) : IClassFixture<FabricaApi>
     }
 
     [Fact]
+    public async Task Un_operador_crea_un_ticket_en_curso_y_queda_asignado_a_el()
+    {
+        var operador = await ClienteConSesion("vpereira");
+
+        var ticket = await Crear(operador, Solicitud("Sigue pendiente tras la llamada", localidadId: 7) with { EnCurso = true });
+
+        Assert.Equal("EN_PROCESO", ticket.Estado);
+        Assert.Equal("vpereira", ticket.Operador);
+    }
+
+    [Fact]
+    public async Task Un_cliente_no_puede_crear_un_ticket_en_curso()
+    {
+        var cliente = await ClienteConSesion("mtechera");
+
+        var ticket = await Crear(cliente, Solicitud("Pedido del cliente") with { EnCurso = true });
+
+        Assert.Equal("ABIERTO", ticket.Estado);
+        Assert.Null(ticket.Operador);
+    }
+
+    [Fact]
     public async Task Un_operador_registra_un_incidente_para_la_localidad_del_cliente()
     {
         var operador = await ClienteConSesion("vpereira");
